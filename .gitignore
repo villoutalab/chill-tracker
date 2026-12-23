@@ -1,0 +1,5 @@
+out/
+site/
+*.Rhistory
+.RData
+.DS_Store

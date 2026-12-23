@@ -1,0 +1,83 @@
+# test_end_to_end.R
+# The history build and the daily update, run from start to finish on
+# synthetic weather with no network, then read back as the page would.
+
+library(testthat)
+
+root <- Sys.getenv("CHILL_ROOT", ".")
+
+run_script <- function(script, args, env) {
+  old <- setwd(root); on.exit(setwd(old))
+  out <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"), c(file.path("scripts", script), args),
+                                  env = env, stdout = TRUE, stderr = TRUE))
+  status <- attr(out, "status")
+  list(status = if (is.null(status)) 0L else status, out = out)
+}
+
+test_that("history build and daily update work end to end on synthetic weather", {
+  skip_if_not_installed("jsonlite")
+  tmp <- tempfile("chill-e2e-"); dir.create(tmp)
+  env <- c("CHILL_MOCK=1", "CHILL_TODAY=2026-12-23")
+  h <- run_script("run_history.R", c(file.path(tmp, "history"), "2015", "2026"), env)
+  expect_equal(h$status, 0L, info = paste(tail(h$out, 15), collapse = "\n"))
+  seasons <- read.csv(file.path(tmp, "history", "seasons.csv"), stringsAsFactors = FALSE)
+  k <- seasons[seasons$id == "kingston" & seasons$family == "chill", ]
+  expect_equal(nrow(k), 12)                                   # 2014-15 to 2025-26
+  expect_true(all(k$usable))
+  expect_equal(k$days[k$season == "2015-16"], 243L)           # a season with Feb 29
+  expect_equal(k$days[k$season == "2014-15"], 242L)
+  nf <- seasons[seasons$id == "nfoster" & seasons$family == "chill" & seasons$season == "2025-26", ]
+  expect_equal(nf$days, 0L)                                   # the station was silent that winter
+
+  u <- run_script("run_update.R", c(file.path(tmp, "site"), file.path(tmp, "history")), env)
+  expect_equal(u$status, 0L, info = paste(tail(u$out, 15), collapse = "\n"))
+  idx <- jsonlite::fromJSON(file.path(tmp, "site", "data", "stations.json"), simplifyVector = FALSE)
+  expect_equal(length(idx$stations), 15)
+  expect_equal(idx$data_through, "2026-12-22")
+  expect_true(idx$chill_in_progress); expect_false(idx$heat_in_progress)
+
+  d <- jsonlite::fromJSON(file.path(tmp, "site", "data", "station", "kingston.json"), simplifyVector = FALSE)
+  ch <- d$chill
+  expect_equal(ch$season, "2026-27")
+  expect_equal(length(ch$dates), 113)                         # Sept 1 to Dec 22
+  for (m in c("cp", "ch", "ch45", "putah")) {
+    v <- unlist(ch$this[[m]])
+    expect_equal(length(v), 113)
+    expect_true(all(diff(v) >= 0), info = m)                  # these totals never go down
+  }
+  expect_true(all(unlist(ch$this$utah_neg) >= 0))
+  expect_true(all(unlist(ch$this$ch45) >= unlist(ch$this$ch)))
+  expect_equal(ch$last$season, "2025-26")
+  expect_equal(ch$normal$seasons, 12)
+  expect_equal(length(ch$normal$keys), 243)
+  p10 <- unlist(lapply(ch$normal$cp$p10, function(x) if (is.null(x)) NA else x))
+  p90 <- unlist(lapply(ch$normal$cp$p90, function(x) if (is.null(x)) NA else x))
+  expect_true(all(p10 <= p90, na.rm = TRUE))
+  expect_equal(length(ch$past), 12)
+  expect_true(abs(ch$vs_normal_days$cp) <= 30)
+  expect_equal(d$heat$season, "2026"); expect_true(d$heat$from_history)
+  expect_equal(length(d$heat$dates), 304)
+  expect_gt(tail(unlist(d$heat$this$gdd50), 1), tail(unlist(d$heat$this$gdd50avg), 1))   # sine is never below the average method
+  expect_equal(d$status$level, "ok")
+
+  w <- jsonlite::fromJSON(file.path(tmp, "site", "data", "station", "westerly.json"), simplifyVector = FALSE)
+  expect_gt(w$chill$pct_filled, 1.5)                           # its two-day outage was filled from neighbours
+  expect_true(all(c("2026-11-10", "2026-11-11") %in% unlist(w$chill$incomplete_days)))
+
+  f <- jsonlite::fromJSON(file.path(tmp, "site", "data", "station", "nfoster.json"), simplifyVector = FALSE)
+  expect_equal(f$kind, "daily")
+  expect_equal(f$chill$first_day, "2026-09-13")
+  expect_true(f$chill$estimated)
+  expect_equal(f$status$level, "amber")
+
+  s <- jsonlite::fromJSON(file.path(tmp, "site", "data", "station", "smithfield.json"), simplifyVector = FALSE)
+  expect_null(s$chill$normal)                                  # too few seasons for a normal
+  expect_equal(length(s$chill$past), 5)                        # 2021-22 to 2025-26
+
+  csv <- readLines(file.path(tmp, "site", "data", "csv", "kingston_chill_2026-27_daily.csv"))
+  expect_true(any(grepl("^# How to cite", csv)))
+  body <- read.csv(text = csv[!startsWith(csv, "#")])
+  expect_equal(nrow(body), 113)
+  expect_equal(tail(body$cp, 1), tail(unlist(ch$this$cp), 1))
+  unlink(tmp, recursive = TRUE)
+})

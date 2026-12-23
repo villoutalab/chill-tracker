@@ -1,0 +1,80 @@
+# Can the reference packages be installed on GitHub's servers, and do our
+# calculations agree with them there? Runs when this file changes, or by hand.
+# Output goes to the branch "log-probe-packages".
+name: packages
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - '.github/workflows/packages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: packages
+  cancel-in-progress: true
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - name: Install what the tracker itself needs
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::jsonlite
+            any::curl
+            any::testthat
+          dependencies: '"hard"'
+          install-quarto: false
+          install-pandoc: false
+      - name: Install chillR and degday
+        id: refs
+        continue-on-error: true
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::chillR
+            any::degday
+          dependencies: '"hard"'
+          cache: false
+          install-quarto: false
+          install-pandoc: false
+      - name: Install ChillModels
+        id: chillmodels
+        continue-on-error: true
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::ChillModels
+          dependencies: '"hard"'
+          cache: false
+          install-quarto: false
+          install-pandoc: false
+      - name: Tests against the installed packages
+        shell: bash
+        run: |
+          mkdir -p out
+          {
+            echo "install chillR and degday: ${{ steps.refs.outcome }}"
+            echo "install ChillModels: ${{ steps.chillmodels.outcome }}"
+            Rscript -e 'cat(R.version.string, "\n"); for (p in c("chillR","degday","ChillModels","jsonlite","curl","testthat")) cat(p, if (requireNamespace(p, quietly = TRUE)) as.character(packageVersion(p)) else "NOT INSTALLED", "\n")'
+            Rscript tests/run_tests.R
+          } 2>&1 | tee out/log.txt
+      - name: Publish the log
+        if: always()
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p out
+          echo "{\"workflow\":\"packages\",\"status\":\"${{ job.status }}\",\"sha\":\"${GITHUB_SHA}\",\"ref\":\"${GITHUB_REF_NAME}\",\"run_id\":\"${GITHUB_RUN_ID}\",\"finished\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" > out/status.json
+          bash scripts/publish_branch.sh out log-probe-packages "packages ${GITHUB_SHA::7} ${{ job.status }}"
