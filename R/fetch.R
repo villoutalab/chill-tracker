@@ -84,7 +84,9 @@ fetch_uscrn <- function(station_file, years) {
     name <- sprintf("CRNH0203-%d-%s.txt", y, station_file)
     kept <- if (nzchar(cache)) file.path(cache, name) else ""
     if (nzchar(kept) && file.exists(kept)) return(parse_uscrn(paste(readLines(kept, warn = FALSE), collapse = "\n")))
-    txt <- tryCatch(http_get(sprintf("%s/%d/%s", USCRN_URL, y, name)), error = function(e) {
+    # NCEI at times accepts the connection and then sends nothing (18 times during the history build
+    # of 2026-12-23, each costing the full three minutes), and answers at once on the next try.
+    txt <- tryCatch(http_get(sprintf("%s/%d/%s", USCRN_URL, y, name), timeout = min(60, getOption("chill.timeout", 180))), error = function(e) {
       log_msg("  no USCRN file for ", station_file, " ", y, ": ", conditionMessage(e)); NULL })
     if (is.null(txt)) return(NULL)
     if (nzchar(kept)) writeLines(txt, kept, useBytes = TRUE)

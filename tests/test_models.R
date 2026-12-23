@@ -145,3 +145,25 @@ test_that("single-sine degree days match the UC IPM calculator on the Degree Day
   expect_gt(sum(free), 100)
   expect_lt(max(abs(gdd_sine(key$tmin, key$tmax, 50)[free] - key$sngsine_horiz[free])), 0.006)
 })
+
+test_that("chill portions are the spreadsheet form of the Dynamic model, reported one hour later (as chillR does)", {
+  # the model as its authors' spreadsheet computes it: each hour is credited with what its own temperature completes
+  spreadsheet <- function(t) {
+    TK <- t + 273; sr <- exp(1.6 * 277 * (TK - 277) / TK); xi <- sr / (1 + sr)
+    xs <- (139500 / 2.567e18) * exp((12888.8 - 4153.5) / TK); ak1 <- 2.567e18 * exp(-12888.8 / TK)
+    n <- length(t); end <- numeric(n); gain <- numeric(n); start <- 0
+    for (i in seq_len(n)) {
+      if (i > 1) start <- if (end[i - 1] < 1) end[i - 1] else end[i - 1] * (1 - xi[i - 1])
+      end[i] <- xs[i] - (xs[i] - start) * exp(-ak1[i])
+      if (end[i] >= 1) gain[i] <- end[i] * xi[i]
+    }
+    cumsum(gain)
+  }
+  for (seed in 1:3) {
+    t <- synthetic_hourly(seed = seed)
+    ours <- cumsum(dynamic_portions(t)); form <- spreadsheet(t); n <- length(t)
+    expect_equal(ours[1], 0)
+    expect_equal(ours[-1], form[-n], tolerance = 1e-12)       # the same series, one hour apart
+    expect_gt(max(abs(ours - form)), 0.5)                     # and so not the same hour by hour
+  }
+})

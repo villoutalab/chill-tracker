@@ -50,17 +50,18 @@ All chill models start on September 1 and run to April 30.
 Notes:
 
 - The North Carolina table as published stops at 23.3 °C. Hotter hours keep -2 **(our choice)**.
-- Utah and North Carolina totals are given two ways: from September 1, and from the most negative point the running total has reached so far.
+- Utah and North Carolina totals are given two ways: from September 1, and from the most negative point the running total has reached so far. That point is the lowest end-of-day total, not the lowest hour **(our choice)**.
+- Chill portions are identical to `chillR::Dynamic_Model` on the same hours. chillR, and so the tracker, reports each hour's result one hour after the hour whose temperature produced it, where the original spreadsheet of the model's authors reports it in that hour. The two running totals are the same series one hour apart. A portion completed in the last hour of a day therefore appears in the next day's total: this happened on 4 of the first 113 days of the 2026-27 season at Kingston, by up to one portion, and the total caught up the next day.
 
 ## Heat models
 
-Growing degree days start on January 1 and run to October 31. They use each day's high and low in °F.
+Growing degree days start on January 1 and run to October 31. They use each day's high and low in °F. At Kingston these are the highest and the lowest reading within the day's hours. At the airports and the Narragansett Tribal site they are the highest and the lowest of the day's 24 hourly values, which on average sit a little under the true high and over the true low.
 
 | Model | Rule | Reference |
 |---|---|---|
 | Single sine | Area under a sine curve through the day's low and high, above the base | Baskerville and Emin (1969), in the form of Zalom et al. (1983) |
 | Average | (high + low) / 2 - base, never below zero | |
-| Corn, 86/50 | Highs above 86 °F count as 86 and lows below 50 °F count as 50, then the average method with base 50 | |
+| Corn, 86/50 | Highs above 86 °F count as 86, and lows and highs below 50 °F count as 50, then the average method with base 50 | |
 | Growing degree hours | Hourly curve with base 4 °C, optimum 25 °C and critical 36 °C | Anderson, Richardson and Kesner (1986); same formula as `chillR::GDH` |
 
 Bases offered: 32, 40, 43, 45 and 50 °F.
