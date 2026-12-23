@@ -1,0 +1,24 @@
+install chillR and degday: success
+install ChillModels: success
+R version 4.6.2 (2026-10-29) 
+chillR 0.77 
+degday 0.4.0 
+ChillModels 1.0.2 
+jsonlite 2.1.0 
+curl 8.3.0 
+testthat 3.3.2 
+Reference implementations:
+  chillR: installed chillR 0.77
+  degday: installed degday 0.4.0
+end_to_end: ............................................................
+models: .......................................................................
+pipeline: ................................................................................................................2026-12-23 21:10:57Z  history: block 2025 (2024-08-28 to 2025-11-01), seasons: chill 2024-25, heat 2025
+2026-12-23 21:10:57Z    nfoster: 310 days from RCC-ACIS; highs taken a day late on 100% of days (compared with neighbouring stations, month by month; hour of reading on file: 7); months a day late 10, same day 0, undecided 6
+2026-12-23 21:10:57Z    not stored, to be asked for again (download failed): providence
+..2026-12-23 21:10:57Z  history: block 2025 (2024-08-28 to 2025-11-01), seasons: chill 2024-25, heat 2025
+2026-12-23 21:10:58Z    nfoster: 310 days from RCC-ACIS; highs taken a day late on 100% of days (compared with neighbouring stations, month by month; hour of reading on file: 7); months a day late 10, same day 0, undecided 6
+.
+
+══ DONE ════════════════════════════════════════════════════════════════════════
+
+Tests run: 246  failed: 0  errors: 0  skipped: 0
