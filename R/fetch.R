@@ -17,7 +17,11 @@ ACIS_URL <- "https://data.rcc-acis.org"
 # Airports: every report with a temperature, routine and special
 # ---------------------------------------------------------------------------
 
-# One request can cover several stations. `from` and `to` are UTC times.
+# One request can cover several stations, and should: the service limits how
+# often one address may ask (a burst of requests two seconds apart was refused
+# on 2026-12-23, followed by a few minutes without any answer). So ask for
+# every airport at once, and pause between requests.
+# `from` and `to` are UTC times.
 # Returns station, time (UTC, the time of the report) and temp_c.
 fetch_iem <- function(stations, from, to) {
   url <- paste0(IEM_URL, "?", paste0("station=", stations, collapse = "&"),
@@ -27,7 +31,7 @@ fetch_iem <- function(stations, from, to) {
                 "&tz=Etc%2FUTC&format=onlycomma&latlon=no&elev=no&missing=M&trace=T&direct=no",
                 "&report_type=3&report_type=4")
   txt <- http_get(url)
-  Sys.sleep(1.5)                                   # the service allows one request a second
+  Sys.sleep(getOption("chill.iem_pause", 5))
   parse_iem(txt)
 }
 

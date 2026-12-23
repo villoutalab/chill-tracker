@@ -39,11 +39,20 @@ collect_hourly <- function(st, first_day, last_day) {
   raw <- list(); extra <- list(); notes <- character(0)
   on_grid <- function(time, value) { out <- rep(NA_real_, length(grid)); p <- match(as.numeric(time), as.numeric(grid)); out[p[!is.na(p)]] <- value[!is.na(p)]; out }
 
+  # every airport in one request (see fetch_iem)
+  air <- which(st$kind == "hourly" & st$network == "ASOS")
+  air_obs <- NULL; air_error <- NULL
+  if (length(air)) {
+    air_obs <- tryCatch(fetch_iem(st$source_id[air], from, to), error = function(e) { air_error <<- conditionMessage(e); NULL })
+    if (is.null(air_obs)) log_msg("  airports: DOWNLOAD FAILED: ", air_error)
+  }
+
   for (i in which(st$kind == "hourly")) {
     id <- st$id[i]
     res <- tryCatch({
       if (st$network[i] == "ASOS") {
-        obs <- fetch_iem(st$source_id[i], from, to)
+        if (is.null(air_obs)) stop(air_error)
+        obs <- air_obs[air_obs$station == st$source_id[i], ]
         log_msg("  ", id, ": ", nrow(obs), " reports from the Iowa Environmental Mesonet")
         raw[[id]] <- reports_to_hourly(obs$time, obs$temp_c, grid)
       } else if (st$network[i] == "USCRN") {

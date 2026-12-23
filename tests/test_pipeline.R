@@ -68,7 +68,7 @@ test_that("USCRN lines are read by position in the documented order", {
 })
 
 test_that("AWDB JSON is read and its clock moved to UTC", {
-  txt <- '[{"stationTriplet":"3053:RI:SCAN","data":[{"stationElement":{"elementCode":"TOBS","storedUnitCode":"degF"},"values":[{"date":"2026-12-21 01:00","value":33.8},{"date":"2026-12-21 02:00","value":32.0},{"date":"2026-12-21 03:00"}]}]}]'
+  txt <- '[{"stationTriplet":"3053:RI:CSCAN","data":[{"stationElement":{"elementCode":"TOBS","storedUnitCode":"degF"},"values":[{"date":"2026-12-21 01:00","value":33.8},{"date":"2026-12-21 02:00","value":32.0},{"date":"2026-12-21 03:00"}]}]}]'
   a <- parse_awdb(txt, tz_hours = -5)
   expect_equal(nrow(a), 2)
   expect_equal(format(a$time[1], "%Y-%m-%d %H:%M"), "2026-12-21 06:00")   # 01:00 EST

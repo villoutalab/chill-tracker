@@ -37,19 +37,27 @@ hour_grid <- function(first_day, last_day) {
 est_today <- function(now = Sys.time()) as.Date(as.POSIXct(now, tz = "UTC") + EST_OFFSET_S, tz = "UTC")
 
 # Download a URL and return the body as one string. Retries on network errors,
-# on throttling (429) and on server errors (5xx), with a growing pause.
-http_get <- function(url, tries = 5, pause = 10, timeout = 180, post_json = NULL) {
+# on throttling (429) and on server errors (5xx), with a growing pause. After a
+# "too many requests" answer the pauses are long (a minute and more, or what the
+# service asks for), because a service that throttles may refuse all contact
+# from the same address for a few minutes.
+# The defaults can be changed for a whole run with options(chill.tries = ,
+# chill.pause = , chill.pause_429 = , chill.timeout = ).
+http_get <- function(url, tries = getOption("chill.tries", 5), pause = getOption("chill.pause", 10),
+                     timeout = getOption("chill.timeout", 180), post_json = NULL) {
   last <- "no attempt"
+  throttled <- FALSE
   for (i in seq_len(tries)) {
     h <- curl::new_handle()
-    curl::handle_setopt(h, timeout = timeout, followlocation = TRUE, useragent = USER_AGENT)
+    curl::handle_setopt(h, timeout = timeout, connecttimeout = 30, followlocation = TRUE, useragent = USER_AGENT)
     if (!is.null(post_json)) {
       curl::handle_setopt(h, copypostfields = post_json)
       curl::handle_setheaders(h, "Content-Type" = "application/json", "Accept" = "application/json")
     }
     res <- tryCatch(curl::curl_fetch_memory(url, handle = h), error = function(e) e)
+    asked <- 0
     if (inherits(res, "error")) {
-      last <- conditionMessage(res)
+      last <- gsub("[\r\n]+", " ", conditionMessage(res))
     } else if (res$status_code == 200) {
       body <- rawToChar(res$content)
       Encoding(body) <- "UTF-8"
@@ -57,10 +65,16 @@ http_get <- function(url, tries = 5, pause = 10, timeout = 180, post_json = NULL
     } else {
       last <- paste("HTTP", res$status_code)
       if (!(res$status_code %in% c(408, 429) || res$status_code >= 500)) break
+      if (res$status_code == 429) {
+        throttled <- TRUE
+        ra <- tryCatch(suppressWarnings(as.numeric(curl::parse_headers_list(res$headers)[["retry-after"]])), error = function(e) NA_real_)
+        if (length(ra) == 1 && !is.na(ra)) asked <- min(ra, 900)
+      }
     }
     if (i < tries) {
-      log_msg("  download failed (", last, "), try ", i, " of ", tries, "; waiting ", pause * i, " s")
-      Sys.sleep(pause * i)
+      wait <- max(if (throttled) getOption("chill.pause_429", 60) * i else pause * i, asked)
+      log_msg("  download failed (", last, "), try ", i, " of ", tries, "; waiting ", wait, " s")
+      Sys.sleep(wait)
     }
   }
   stop("Download failed after ", i, " tries (", last, "): ", substr(url, 1, 200), call. = FALSE)
