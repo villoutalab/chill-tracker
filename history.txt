@@ -1,0 +1,36 @@
+block years 2015 down to 2015
+2026-12-23 20:55:18Z  history build as of 2026-12-23: block years 2015 to 2015 (code 872c642)
+2026-12-23 20:55:18Z  done: 0 rows added
+
+Usable seasons per station (of those stored):
+           id family stored usable
+  blockisland  chill     21     16
+       groton  chill     22     22
+     kingston  chill     22     22
+ narragansett  chill      5      4
+   newbedford  chill     22     22
+      newport  chill     22     21
+      nfoster  chill     21     21
+   providence  chill     22     22
+      quonset  chill      1      0
+   smithfield  chill     22     17
+      taunton  chill     21     21
+     westerly  chill     22     22
+      windham  chill     22     22
+    worcester  chill     22     22
+    wthompson  chill     21     19
+  blockisland   heat     20     17
+       groton   heat     22     22
+     kingston   heat     22     22
+ narragansett   heat      5      3
+   newbedford   heat     22     22
+      newport   heat     22     21
+      nfoster   heat     22     20
+   providence   heat     22     22
+      quonset   heat      2      0
+   smithfield   heat     20     18
+      taunton   heat     21     19
+     westerly   heat     22     22
+      windham   heat     22     22
+    worcester   heat     22     22
+    wthompson   heat     22     20
