@@ -64,8 +64,10 @@ jobs:
         id: update
         shell: bash
         run: |
-          rm -rf site && mkdir -p site
-          Rscript scripts/run_update.R site history 2>&1 | tee log/update.txt
+          rm -rf site previous && mkdir -p site previous
+          # the last published files, kept for stations whose source cannot be reached today
+          if git fetch -q origin site 2>/dev/null; then git archive FETCH_HEAD | tar -x -C previous; fi
+          Rscript scripts/run_update.R site history previous 2>&1 | tee log/update.txt
       - name: Publish the results
         if: success()
         shell: bash

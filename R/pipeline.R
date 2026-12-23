@@ -144,19 +144,71 @@ season_heat_hourly <- function(p, first, last) {
 # One daily station (one high and one low a day)
 # ---------------------------------------------------------------------------
 
-# Put highs and lows on the day they happened. A morning observer's high was
-# reached the afternoon before, so it moves back one day; the low stays.
-# Returns date, tmax_f, tmin_f, estimated (TRUE where a value was interpolated).
-shape_daily <- function(d, first_day, last_day) {
+# A cooperative observer reads the thermometers once a day. Read in the
+# morning, the high on the form was reached the afternoon before: in the record
+# it sits one day late. Read in the evening, it belongs to its own day.
+#
+# The record says at which hour it was read, but that cannot be trusted alone:
+# North Foster was on file as read at 23:00 until Oct 31, 2026 while its highs
+# already matched its neighbours a day late (seen 2026-12-23). So, where highs
+# from neighbouring hourly stations are at hand (`ref`: date, tmax_f), each
+# month is decided from the data: does the record follow its neighbours better
+# on the same day, or a day late? Months that cannot be decided (too few days,
+# or no clear difference) take the answer of the nearest month that can.
+# Without neighbours the hour on file decides, and an unknown hour counts as
+# morning, the usual case.
+# Returns list(late, basis, months); late[i] is TRUE when row i's high belongs
+# to the day before.
+align_daily_highs <- function(d, ref = NULL, min_days = 15, margin = 1) {
+  hour <- d$obs_hour_max
+  by_hour <- ifelse(is.na(hour) | hour < 0, NA, hour >= 1 & hour <= 12)
+  known <- by_hour[!is.na(by_hour)]
+  by_hour[is.na(by_hour)] <- if (length(known)) mean(known) >= 0.5 else TRUE
+  on_file <- list(late = by_hour, basis = "the hour of reading on file", months = NULL)
+  if (is.null(ref) || nrow(d) == 0) return(on_file)
+  month <- format(d$date, "%Y-%m")
+  months <- unique(month)
+  r_same <- ref$tmax_f[match(d$date, ref$date)]
+  r_prev <- ref$tmax_f[match(d$date - 1, ref$date)]
+  spread <- function(x) stats::median(abs(x - stats::median(x)))     # ignores a steady difference between two sites
+  # one row per month: days compared, spread of (record - neighbours) on the same day and a day late, the answer
+  tab <- data.frame(month = months, days = 0L, same = NA_real_, a_day_late = NA_real_, late = NA, stringsAsFactors = FALSE)
+  for (k in seq_along(months)) {
+    i <- which(month == months[k])
+    same <- d$tmax_f[i] - r_same[i]; prev <- d$tmax_f[i] - r_prev[i]
+    ok <- !is.na(same) & !is.na(prev)
+    tab$days[k] <- sum(ok)
+    if (sum(ok) < min_days) next
+    tab$same[k] <- round(spread(same[ok]), 2); tab$a_day_late[k] <- round(spread(prev[ok]), 2)
+    if (abs(tab$same[k] - tab$a_day_late[k]) >= margin) tab$late[k] <- tab$a_day_late[k] < tab$same[k]
+  }
+  decided <- which(!is.na(tab$late))
+  if (!length(decided)) return(on_file)
+  answer <- tab$late
+  for (k in which(is.na(answer))) answer[k] <- tab$late[decided[which.min(abs(decided - k))]]
+  tab$decided <- !is.na(tab$late)
+  tab$late <- answer
+  list(late = answer[match(month, months)], basis = "compared with neighbouring stations, month by month", months = tab)
+}
+
+# Put highs and lows on the day they happened (see align_daily_highs).
+# Returns list(daily, obs_hour, morning, late_share, basis, months); daily has
+# date, tmax_f, tmin_f, estimated (TRUE where a value was interpolated).
+shape_daily <- function(d, first_day, last_day, ref = NULL) {
+  al <- align_daily_highs(d, ref)
   obs <- c(d$obs_hour_max, d$obs_hour_min)
   obs <- obs[!is.na(obs) & obs >= 0 & obs <= 24]
   obs_hour <- if (length(obs)) as.numeric(names(sort(table(obs), decreasing = TRUE))[1]) else NA_real_
-  morning <- is.na(obs_hour) || obs_hour <= 12
+  has_high <- !is.na(d$tmax_f)
+  late_share <- if (any(has_high)) mean(al$late[has_high]) else NA_real_
+  info <- list(obs_hour = obs_hour, morning = isTRUE(late_share >= 0.5), late_share = late_share, basis = al$basis, months = al$months)
   days <- seq(as.Date(first_day), as.Date(last_day), by = "day")
   tmin <- d$tmin_f[match(days, d$date)]
-  tmax <- d$tmax_f[match(days + if (morning) 1 else 0, d$date)]
+  own <- ifelse(al$late, NA, d$tmax_f)[match(days, d$date)]            # read in the evening: its own day
+  after <- ifelse(al$late, d$tmax_f, NA)[match(days + 1, d$date)]      # read the next morning
+  tmax <- pmax(own, after, na.rm = TRUE)                               # both exist only where the habit changed
   have <- !is.na(tmin) & !is.na(tmax)
-  if (!any(have)) return(list(daily = NULL, obs_hour = obs_hour, morning = morning))
+  if (!any(have)) return(c(list(daily = NULL), info))
   keep <- seq(min(which(have)), max(which(have)))
   out <- data.frame(date = days[keep], tmax_f = tmax[keep], tmin_f = tmin[keep], stringsAsFactors = FALSE)
   out$estimated <- is.na(out$tmax_f) | is.na(out$tmin_f)
@@ -165,7 +217,25 @@ shape_daily <- function(d, first_day, last_day) {
   }
   swap <- out$tmin_f > out$tmax_f            # can happen after moving the high back a day
   if (any(swap)) { m <- (out$tmin_f[swap] + out$tmax_f[swap]) / 2; out$tmin_f[swap] <- m; out$tmax_f[swap] <- m; out$estimated[swap] <- TRUE }
-  list(daily = out, obs_hour = obs_hour, morning = morning)
+  c(list(daily = out), info)
+}
+
+# Daily highs to hold a daily station against: the median of the nearest
+# hourly stations' highs on their complete days. `res` holds the processed
+# hourly stations (see compute_stations).
+daily_reference <- function(st, i, res, nearest = 3) {
+  hourly <- which(st$kind == "hourly")
+  parts <- list()
+  for (j in hourly[order(dist_km(st$lat[i], st$lon[i], st$lat[hourly], st$lon[hourly]))]) {
+    dd <- res[[st$id[j]]]$p$daily
+    if (is.null(dd)) next
+    dd <- dd[dd$complete & !is.na(dd$tmax_c), ]
+    if (nrow(dd) < 30) next
+    parts[[length(parts) + 1]] <- data.frame(date = dd$date, tmax_f = c_to_f(dd$tmax_c))
+    if (length(parts) == nearest) break
+  }
+  if (!length(parts)) return(NULL)
+  stats::aggregate(tmax_f ~ date, data = do.call(rbind, parts), FUN = stats::median)
 }
 
 # Hourly curve rebuilt from the daily values (Linvill 1990), as a data frame

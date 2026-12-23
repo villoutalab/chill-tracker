@@ -214,26 +214,63 @@ test_that("chill estimated from daily highs and lows is close to the hourly trut
   expect_lt(rel, 0.25)                               # same order of magnitude; the real test uses station data
 })
 
-test_that("the comparison with official daily values moves a morning reading's high back a day", {
-  days <- as.Date("2026-12-01") + 0:9
-  ours <- data.frame(date = days, tmax_c = f_to_c(40 + 0:9), tmin_c = f_to_c(20 + 0:9), complete = TRUE)
+test_that("the comparison with official daily values handles morning readings row by row", {
+  days <- as.Date("2026-12-01") + 0:19
+  set.seed(4)
+  hi <- 40 + round(rnorm(20, 0, 6)); lo <- hi - 15
+  ours <- data.frame(date = days, tmax_c = f_to_c(hi), tmin_c = f_to_c(lo), complete = TRUE)
   st <- data.frame(id = c("a", "b", "c"), kind = "hourly", acis_sid = c("A", "B", NA), stringsAsFactors = FALSE)
   res <- list(a = list(p = list(daily = ours)), b = list(p = list(daily = ours)), c = list(p = list(daily = ours)))
   fake <- function(sid, from, to) {
     d <- seq(as.Date(from), as.Date(to), by = "day")
-    k <- as.integer(d - days[1])
-    if (sid == "A") data.frame(date = d, tmax_f = 40 + k, tmin_f = 20 + k, obs_hour_max = 24, obs_hour_min = 24)
-    else data.frame(date = d, tmax_f = 40 + k - 1, tmin_f = 20 + k, obs_hour_max = 7, obs_hour_min = 7)   # the high arrives a day late
+    k <- match(d, days)
+    midnight <- data.frame(date = d, tmax_f = hi[k], tmin_f = lo[k], obs_hour_max = 0, obs_hour_min = 0)
+    if (sid == "A") return(midnight)
+    # like Kingston: the newest three days are still morning readings, whose high sits a day late
+    new <- d > as.Date("2026-12-17")
+    midnight$tmax_f[new] <- hi[match(d[new] - 1, days)]; midnight$tmin_f[new] <- lo[k][new] + 3
+    midnight$obs_hour_max[new] <- midnight$obs_hour_min[new] <- 7
+    midnight
   }
-  sm <- source_match(st, res, as.Date("2026-12-10"), days = 30, fetch = fake)
+  sm <- source_match(st, res, as.Date("2026-12-20"), days = 30, fetch = fake)
   expect_equal(sm$id, c("a", "b"))
-  expect_equal(sm$n, c(10L, 10L))
-  expect_equal(sm$obs_hour, c(24, 7))
-  expect_equal(sm$tmax_bias, c(0, 0))
-  expect_equal(sm$worst, c(0, 0))
-  # without the shift the morning record would look one degree off every day
-  late <- function(sid, from, to) { x <- fake("B", from, to); x$obs_hour_max <- x$obs_hour_min <- NA; x }
-  expect_equal(source_match(st[2, ], res, as.Date("2026-12-10"), fetch = late)$tmax_bias, 1)
+  expect_equal(sm$n, c(20L, 20L))
+  expect_equal(sm$morning_rows, c(0L, 3L))
+  expect_equal(sm$tmax_mad, c(0, 0)); expect_equal(sm$tmin_mad, c(0, 0)); expect_equal(sm$worst, c(0, 0))
+  expect_length(judge_source_match(rbind(sm, transform(sm[1, ], id = "d")))$problems, 0)
+  # a wrong station shows up
+  off <- function(sid, from, to) { x <- fake("A", from, to); x$tmax_f <- x$tmax_f + 9; x }
+  bad <- transform(source_match(st[1, ], res, as.Date("2026-12-20"), fetch = off), id = "e")
+  expect_match(judge_source_match(rbind(sm, transform(sm[1, ], id = "d"), bad))$warnings, "e")
+  expect_length(judge_source_match(rbind(bad, transform(bad, id = "f"), transform(bad, id = "g")))$problems, 1)
+})
+
+test_that("whether a daily record's highs sit a day late is decided from its neighbours", {
+  days <- as.Date("2026-09-01") + 0:121
+  set.seed(7)
+  hi <- round(60 - 0.2 * seq_along(days) + 8 * sin(seq_along(days) / 3) + rnorm(length(days), 0, 4))
+  ref <- data.frame(date = days, tmax_f = hi + 1.5)                    # the neighbours, a steady 1.5 F warmer
+  # read every morning, but on file as read at 23:00 for the first two months (North Foster, autumn 2026)
+  d <- data.frame(date = days, tmax_f = c(NA, hi[-length(hi)]), tmin_f = hi - 18,
+                  obs_hour_max = ifelse(days < as.Date("2026-11-01"), 23, 7), obs_hour_min = 7)
+  expect_equal(mean(align_daily_highs(d)$late), mean(days >= as.Date("2026-11-01")))    # the hour on file alone gets two months wrong
+  al <- align_daily_highs(d, ref)
+  expect_true(all(al$late))
+  expect_match(al$basis, "neighbouring")
+  s <- shape_daily(d, min(days), max(days) - 1, ref)
+  expect_equal(s$daily$tmax_f, hi[-length(hi)])                         # every high back on its own day
+  expect_true(s$morning)
+  # an evening reader stays where it is, whatever the file says
+  e <- data.frame(date = days, tmax_f = hi, tmin_f = hi - 18, obs_hour_max = 7, obs_hour_min = 7)
+  expect_false(any(align_daily_highs(e, ref)$late))
+  # a month with too few days takes the answer of the nearest month
+  few <- d; few$tmax_f[format(few$date, "%Y-%m") == "2026-10"][-(1:5)] <- NA
+  expect_true(all(align_daily_highs(few, ref)$late))
+  # the habit changes: evening until Oct 31, morning after. Nov 1 is covered twice, no day is lost but Oct 31
+  ch <- data.frame(date = days, tmax_f = ifelse(days < as.Date("2026-11-01"), hi, c(NA, hi[-length(hi)])), tmin_f = hi - 18, obs_hour_max = NA, obs_hour_min = NA)
+  sc <- shape_daily(ch, min(days), max(days) - 1, ref)
+  expect_equal(sc$daily$tmax_f[!sc$daily$estimated], hi[-length(hi)][!sc$daily$estimated])
+  expect_lte(sum(sc$daily$estimated), 1)
 })
 
 test_that("a failed download is not stored as a season without data", {

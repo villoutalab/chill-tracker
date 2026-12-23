@@ -2,13 +2,18 @@
 # The daily update. Downloads the seasons in progress for every station,
 # computes all models, runs the checks and writes the files for the page.
 #
-# Usage: Rscript scripts/run_update.R [OUT_DIR] [HISTORY_DIR]
+# Usage: Rscript scripts/run_update.R [OUT_DIR] [HISTORY_DIR] [PREVIOUS_DIR]
+#   PREVIOUS_DIR  the files published by the last good run. When a station's
+#                 source cannot be reached today, its previous files are kept
+#                 and marked, instead of showing an empty station.
 # The exit status is 0 only if the checks pass; the workflow publishes only then.
 # CHILL_TODAY=YYYY-MM-DD makes the run behave as if it were that day (for tests).
+# CHILL_MOCK_FAIL=id,id (with CHILL_MOCK) pretends those stations' downloads failed.
 
 args <- commandArgs(trailingOnly = TRUE)
 out_dir <- if (length(args) >= 1) args[1] else "site"
 history_dir <- if (length(args) >= 2) args[2] else "history"
+prev_dir <- if (length(args) >= 3 && dir.exists(args[3])) args[3] else NULL
 for (f in c("models.R", "util.R", "fetch.R", "hourly.R", "seasons.R", "pipeline.R", "history.R", "update.R", "outputs.R"))
   source(file.path("R", f))
 if (nzchar(Sys.getenv("CHILL_MOCK"))) source(file.path("tests", "mock_sources.R"))
@@ -28,11 +33,47 @@ first_day <- min(starts) - 4
 log_msg("chill season ", chill_label, if (chill_live) " (in progress)" else " (finished)",
         "; heat season ", heat_label, if (heat_live) " (in progress)" else " (finished)", "; downloading from ", format(first_day))
 
-cs <- if (nzchar(Sys.getenv("CHILL_MOCK"))) compute_stations(st, first_day, last_day, mock_collect, mock_daily) else compute_stations(st, first_day, last_day)
+cs <- if (nzchar(Sys.getenv("CHILL_MOCK"))) {
+  fail <- strsplit(Sys.getenv("CHILL_MOCK_FAIL"), ",")[[1]]
+  compute_stations(st, first_day, last_day,
+                   function(...) { x <- mock_collect(...); for (id in intersect(fail, names(x$raw))) x$raw[[id]][] <- NA; x$failed <- intersect(fail, names(x$raw)); x },
+                   function(sid, ...) if (sid %in% st$source_id[st$id %in% fail]) stop("pretended failure") else mock_daily(sid, ...))
+} else compute_stations(st, first_day, last_day)
 
-index <- list(); engine_input <- list(); problems <- character(0)
+# A station whose download failed today keeps the files of the last good run.
+# Returns the entry for the map's index, or NULL when there is nothing to keep.
+keep_previous <- function(id) {
+  if (is.null(prev_dir)) return(NULL)
+  pf <- file.path(prev_dir, "data", "station", paste0(id, ".json"))
+  if (!file.exists(pf)) return(NULL)
+  doc <- tryCatch(jsonlite::fromJSON(pf, simplifyVector = FALSE), error = function(e) NULL)
+  if (is.null(doc) || is.null(doc$data_through)) return(NULL)
+  same_season <- function(b, label) is.null(b) || identical(b$season, label)
+  if (!same_season(doc$chill, chill_label) || !same_season(doc$heat, heat_label)) return(NULL)   # not across a season change
+  lag <- as.integer(last_day - as.Date(doc$data_through))
+  doc$status <- list(level = if (lag > 2) "grey" else "amber",
+                     text = paste0("Source not reachable today. Showing data through ", format(as.Date(doc$data_through), "%b %d")))
+  write_json(doc, file.path(out_dir, "data", "station", paste0(id, ".json")))
+  csvs <- list.files(file.path(prev_dir, "data", "csv"), pattern = paste0("^", id, "_"), full.names = TRUE)
+  dir.create(file.path(out_dir, "data", "csv"), showWarnings = FALSE, recursive = TRUE)
+  file.copy(csvs, file.path(out_dir, "data", "csv"), overwrite = TRUE)
+  newest <- function(b, m) if (is.null(b) || is.null(b$this[[m]])) NULL else utils::tail(unlist(b$this[[m]]), 1)
+  list(id = id, map_name = doc$map_name, state = doc$state, kind = doc$kind, lat = doc$lat, lon = doc$lon, status = doc$status,
+       data_through = doc$data_through, cp = newest(doc$chill, "cp"), ch = newest(doc$chill, "ch"), gdd50 = newest(doc$heat, "gdd50"),
+       cp_vs_normal_days = doc$chill$vs_normal_days$cp, gdd50_vs_normal_days = doc$heat$vs_normal_days$gdd50)
+}
+
+index <- list(); engine_input <- list(); problems <- character(0); warnings <- character(0); kept <- character(0)
 for (i in seq_len(nrow(st))) {
   id <- st$id[i]; r <- cs$res[[id]]
+  if (id %in% cs$failed) {
+    entry <- keep_previous(id)
+    if (!is.null(entry)) {
+      index[[length(index) + 1]] <- entry; kept <- c(kept, id)
+      log_msg(sprintf("  %-13s download failed; kept the previous files, data through %s", id, entry$data_through))
+      next
+    }
+  }
   cur_chill <- if (chill_live) station_season(st[i, ], r, "chill", chill_label, last_day) else NULL
   cur_heat <- if (heat_live) station_season(st[i, ], r, "heat", heat_label, last_day) else NULL
   b_chill <- season_block(id, "chill", chill_label, chill_live, cur_chill, store)
@@ -90,9 +131,12 @@ if (eng$ran) {
 
 sm <- if (nzchar(Sys.getenv("CHILL_MOCK"))) NULL else tryCatch(source_match(st, cs$res, last_day), error = function(e) { log_msg("  source match failed: ", conditionMessage(e)); NULL })
 if (!is.null(sm)) { log_msg("  our daily highs and lows minus the official ones (F), last 30 days"); print(sm, row.names = FALSE) }
+verdict <- judge_source_match(sm)
+problems <- c(problems, verdict$problems); warnings <- c(warnings, verdict$warnings)
+for (w in warnings) log_msg("  warning: ", w)
 
 hourly_ids <- st$id[st$kind == "hourly"]
-fresh <- vapply(hourly_ids, function(id) isTRUE(cs$res[[id]]$data_through >= last_day - 1), TRUE)
+fresh <- vapply(hourly_ids, function(id) !(id %in% kept) && isTRUE(cs$res[[id]]$data_through >= last_day - 1), TRUE)
 log_msg("  hourly stations with data through ", format(last_day - 1), " or later: ", sum(fresh), " of ", length(fresh))
 if (sum(fresh) < length(fresh) / 2) problems <- c(problems, "fewer than half of the hourly stations have recent data")
 if (length(cs$notes)) { log_msg("notes:"); for (n in cs$notes) log_msg("  ", n) }
@@ -102,7 +146,10 @@ write_json(list(schema = 1, updated = format(run_time, "%Y-%m-%dT%H:%M:%SZ", tz 
                 chill_in_progress = chill_live, heat_in_progress = heat_live, stations = index),
            file.path(out_dir, "data", "stations.json"))
 write_json(list(updated = format(run_time, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"), data_through = as.character(last_day),
-                code_version = CODE_VERSION(), ok = length(problems) == 0, problems = as.list(problems), notes = as.list(cs$notes),
+                code_version = CODE_VERSION(), ok = length(problems) == 0, problems = as.list(problems), warnings = as.list(warnings),
+                notes = as.list(cs$notes), kept_from_previous_run = as.list(kept),
+                daily_stations = lapply(st$id[st$kind == "daily"], function(id) { r <- cs$res[[id]]
+                  list(id = id, hour_on_file = r$obs_hour, highs_a_day_late_share = r$late_share, basis = r$basis, months = r$months) }),
                 engine_check = list(ran = eng$ran, ok = eng$ok, chillR = if (eng$ran) eng$version else NULL,
                                     largest = if (is.null(eng$table)) NULL else eng$table),
                 source_match = sm, fresh_hourly_stations = sum(fresh), hourly_stations = length(fresh)),

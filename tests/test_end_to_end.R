@@ -79,5 +79,23 @@ test_that("history build and daily update work end to end on synthetic weather",
   body <- read.csv(text = csv[!startsWith(csv, "#")])
   expect_equal(nrow(body), 113)
   expect_equal(tail(body$cp, 1), tail(unlist(ch$this$cp), 1))
+
+  # the next day two sources cannot be reached: those stations keep yesterday's files, marked
+  u2 <- run_script("run_update.R", c(file.path(tmp, "site2"), file.path(tmp, "history"), file.path(tmp, "site")),
+                   c("CHILL_MOCK=1", "CHILL_TODAY=2026-12-24", "CHILL_MOCK_FAIL=narragansett,nfoster"))
+  expect_equal(u2$status, 0L, info = paste(tail(u2$out, 15), collapse = "\n"))
+  for (id in c("narragansett", "nfoster")) {
+    before <- jsonlite::fromJSON(file.path(tmp, "site", "data", "station", paste0(id, ".json")), simplifyVector = FALSE)
+    after <- jsonlite::fromJSON(file.path(tmp, "site2", "data", "station", paste0(id, ".json")), simplifyVector = FALSE)
+    expect_equal(after$status$level, "amber")
+    expect_match(after$status$text, "not reachable")
+    expect_equal(after$data_through, "2026-12-22")
+    expect_identical(after[names(after) != "status"], before[names(before) != "status"])
+  }
+  expect_true(file.exists(file.path(tmp, "site2", "data", "csv", "narragansett_hourly.csv")))
+  k2 <- jsonlite::fromJSON(file.path(tmp, "site2", "data", "station", "kingston.json"), simplifyVector = FALSE)
+  expect_equal(k2$data_through, "2026-12-23")                  # the others moved on
+  st2 <- jsonlite::fromJSON(file.path(tmp, "site2", "data", "status.json"), simplifyVector = FALSE)
+  expect_equal(unlist(st2$kept_from_previous_run), c("narragansett", "nfoster"))
   unlink(tmp, recursive = TRUE)
 })

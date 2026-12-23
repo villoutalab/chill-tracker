@@ -1,5 +1,7 @@
 out/
 site/
+previous/
+log/
 *.Rhistory
 .RData
 .DS_Store

@@ -22,12 +22,18 @@ compute_stations <- function(st, first_day, last_day, collect = collect_hourly, 
     id <- st$id[i]
     s <- tryCatch({
       d <- fetch_daily(st$source_id[i], first_day - 1, last_day + 1)
-      shape_daily(d, first_day, last_day)
+      shape_daily(d, first_day, last_day, daily_reference(st, i, res))
     }, error = function(e) { notes <<- c(notes, paste0(id, ": download failed (", substr(conditionMessage(e), 1, 160), ")")); failed <<- c(failed, id); NULL })
     through <- if (is.null(s) || is.null(s$daily)) as.Date(NA) else max(s$daily$date)
     res[[id]] <- list(kind = "daily", d = if (is.null(s)) NULL else s$daily, obs_hour = if (is.null(s)) NA else s$obs_hour,
-                      morning = if (is.null(s)) NA else s$morning, data_through = through)
-    if (!is.null(s) && !is.null(s$daily)) log_msg("  ", id, ": ", nrow(s$daily), " days from RCC-ACIS, observed at hour ", format(s$obs_hour))
+                      morning = if (is.null(s)) NA else s$morning, late_share = if (is.null(s)) NA else s$late_share,
+                      basis = if (is.null(s)) NA else s$basis, months = if (is.null(s)) NULL else s$months, data_through = through)
+    if (!is.null(s) && !is.null(s$daily)) {
+      m <- s$months
+      log_msg("  ", id, ": ", nrow(s$daily), " days from RCC-ACIS; highs taken a day late on ", round(100 * s$late_share), "% of days (",
+              s$basis, "; hour of reading on file: ", format(s$obs_hour), ")",
+              if (!is.null(m)) paste0("; months a day late ", sum(m$late & m$decided), ", same day ", sum(!m$late & m$decided), ", undecided ", sum(!m$decided)))
+    }
   }
   list(res = res, grid = col$grid, notes = notes, failed = failed, first_day = first_day, last_day = last_day)
 }
@@ -93,25 +99,31 @@ engine_check <- function(hourly_list, tol = 1e-6) {
 # Our daily highs and lows against the official daily values in RCC-ACIS for
 # the same station and days. A wrong station, wrong units or a slipped clock
 # shows up here as a large or one-sided difference.
-# Some official records are read once a day in the morning (Kingston's is):
-# the high written down that morning was reached the afternoon before, so it is
-# compared with our previous day. `obs_hour` in the result says which case it was.
+#
+# Each official value says at which hour it was read. Airports and the SCAN
+# site are read at midnight (0, 23 or 24). Kingston's newest days arrive first
+# as a 7 o'clock morning reading and are replaced by midnight values some days
+# later (seen 2026-12-23). A morning reading's high was reached the afternoon
+# before, so it is compared with our previous day, and its low is left out:
+# it covers the night before as well. `morning_rows` counts those values.
 source_match <- function(st, res, last_day, days = 30, fetch = fetch_acis_daily) {
   rows <- list()
   last_day <- as.Date(last_day)
   for (i in which(st$kind == "hourly" & !is.na(st$acis_sid))) {
     id <- st$id[i]
-    row <- data.frame(id = id, n = 0L, obs_hour = NA_real_, tmax_bias = NA_real_, tmax_mad = NA_real_,
+    row <- data.frame(id = id, n = 0L, morning_rows = 0L, tmax_bias = NA_real_, tmax_mad = NA_real_,
                       tmin_bias = NA_real_, tmin_mad = NA_real_, worst = NA_real_, stringsAsFactors = FALSE)
     ours <- res[[id]]$p$daily
     ours <- ours[ours$complete & ours$date > last_day - days & ours$date <= last_day, ]
     off <- tryCatch(fetch(st$acis_sid[i], last_day - days, last_day + 1), error = function(e) NULL)
     if (!is.null(off) && nrow(off) > 0 && nrow(ours) > 0) {
-      oh <- c(off$obs_hour_max, off$obs_hour_min); oh <- oh[!is.na(oh) & oh >= 0 & oh <= 24]
-      if (length(oh)) row$obs_hour <- as.numeric(names(sort(table(oh), decreasing = TRUE))[1])
-      morning <- !is.na(row$obs_hour) && row$obs_hour <= 12
-      dx <- c_to_f(ours$tmax_c) - off$tmax_f[match(ours$date + if (morning) 1 else 0, off$date)]
-      dn <- c_to_f(ours$tmin_c) - off$tmin_f[match(ours$date, off$date)]
+      hour <- if (is.null(off$obs_hour_max)) rep(NA_real_, nrow(off)) else off$obs_hour_max
+      morning <- !is.na(hour) & hour >= 1 & hour <= 12
+      own <- ifelse(morning, NA, off$tmax_f)[match(ours$date, off$date)]
+      after <- ifelse(morning, off$tmax_f, NA)[match(ours$date + 1, off$date)]
+      dx <- c_to_f(ours$tmax_c) - ifelse(is.na(own), after, own)
+      dn <- c_to_f(ours$tmin_c) - ifelse(morning, NA, off$tmin_f)[match(ours$date, off$date)]
+      row$morning_rows <- sum(is.na(own) & !is.na(after))
       dx <- dx[!is.na(dx)]; dn <- dn[!is.na(dn)]
       row$n <- length(dx)
       if (length(dx)) { row$tmax_bias <- round(mean(dx), 2); row$tmax_mad <- round(stats::median(abs(dx)), 2) }
@@ -121,6 +133,21 @@ source_match <- function(st, res, last_day, days = 30, fetch = fetch_acis_daily)
     rows[[id]] <- row
   }
   do.call(rbind, rows)
+}
+
+# What the comparison means for publishing. Returns list(problems, warnings):
+# a problem stops the update, a warning is only recorded.
+judge_source_match <- function(sm) {
+  out <- list(problems = character(0), warnings = character(0))
+  if (is.null(sm)) return(out)
+  ok <- sm[sm$n >= 10 & !is.na(sm$tmax_mad) & !is.na(sm$tmin_mad), ]
+  if (nrow(ok) >= 3) {
+    if (stats::median(ok$tmax_mad) > 2 || stats::median(ok$tmin_mad) > 2)
+      out$problems <- c(out$problems, "our daily highs and lows are far from the official ones at most stations")
+  }
+  far <- ok$id[ok$tmax_mad > 3 | ok$tmin_mad > 3]
+  if (length(far)) out$warnings <- c(out$warnings, paste0("daily highs or lows far from the official record at: ", paste(far, collapse = ", ")))
+  out
 }
 
 # ---------------------------------------------------------------------------

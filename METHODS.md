@@ -9,7 +9,7 @@ Choices that are ours, and not taken from a publication, are marked **(our choic
 |---|---|---|---|
 | Reference | Kingston (URI) | NOAA NCEI, U.S. Climate Reference Network, hourly files | Mean of the last 5 minutes of each hour (`T_CALC`); the highest and lowest reading within each hour for daily highs and lows |
 | Airports | Providence, Westerly, Block Island, Smithfield, Newport, North Kingstown, Windham, Groton, Taunton, New Bedford, Worcester | NWS and FAA stations, from the Iowa Environmental Mesonet archive | The report closest to 6 minutes before each hour, which is where the routine hourly report sits **(our choice)** |
-| Soil climate | Charlestown area | USDA NRCS SCAN site 3053 | Air temperature observed on the hour |
+| Soil climate | Narragansett Tribal site | USDA NRCS Tribal Soil Climate Analysis Network, site 3053 (`3053:RI:CSCAN`) | Air temperature observed on the hour, in tenths of a degree Fahrenheit, on a clock that stays on Eastern Standard Time |
 | Daily | North Foster, West Thompson Lake | NWS Cooperative Observer stations, from RCC-ACIS | One high and one low a day, in whole degrees Fahrenheit |
 
 `stations.csv` lists every station with its identifiers.
@@ -69,7 +69,7 @@ Bases offered: 32, 40, 43, 45 and 50 °F.
 
 North Foster and West Thompson Lake report one high and one low a day.
 
-- **Date of the high.** Both observers read in the morning, so the high written on a day was reached the afternoon before. The high is moved back one day; the low stays.
+- **Date of the high.** An observer who reads the thermometers in the morning writes down a high that was reached the afternoon before, so in the record it sits one day late. An evening reading does not have this problem. The record states the hour of reading, but that is not always right: North Foster was on file as read at 23:00 through October 31, 2026, while its highs already followed its neighbors a day late. So each month is decided from the data **(our choice)**: the record's highs are held against the median high of the three nearest hourly stations, on the same day and on the day before, and the better fit wins if it is better by at least 1 °F. A month that cannot be decided takes the answer of the nearest month that can. Where the high sits a day late it is moved back one day; the low stays.
 - **Growing degree days** use the reported high and low directly.
 - **Chill and growing degree hours** need hourly temperatures. They are rebuilt from the daily high and low with the idealized curve of Linvill (1990), as coded in `chillR::make_hourly_temps`, and are labeled as estimates.
 - A missing day is interpolated and counted as estimated.
@@ -85,7 +85,8 @@ North Foster and West Thompson Lake report one high and one low a day.
 ## Checks before publishing
 
 - The tracker's own model code is compared with chillR and degday on every code change (`tests/`), and with chillR on the day's real hours at every update when chillR is installed.
-- Daily highs and lows are compared with the official daily values in RCC-ACIS for the same station.
+- Daily highs and lows are compared with the official daily values in RCC-ACIS for the same station. An official value that was read in the morning is compared with the previous day's high, and its low is left out.
+- When a station's source cannot be reached, its last published files are kept and marked as such, so one unreachable service does not blank a station.
 - If a check fails, nothing is published and the page keeps the last good data.
 
 ## References
