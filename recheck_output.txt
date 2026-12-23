@@ -1,0 +1,79 @@
+kingston: shown F values that do not round-trip through tenths of C: 0
+providence: shown F values that do not round-trip through tenths of C: 0
+station    model      days   max|diff|  on            tol n>tol  first>tol   rnd!=   mine(final)  published
+kingston   cp          113    0.998725  2026-10-20  0.006     3  2026-10-20      4       41.8403      41.84
+kingston   ch          113    0.000000  2026-09-01    0.5     0  -               0      585.0000      585.0
+kingston   ch45        113    0.000000  2026-09-01    0.5     0  -               0      853.0000      853.0
+kingston   utah        113    0.000000  2026-09-01   0.06     0  -               0      260.0000      260.0
+kingston   utah_neg    113    3.500000  2026-09-14   0.06    94  2026-09-06     94      599.5000      596.5
+kingston   putah       113    0.000000  2026-09-01   0.06     0  -               0      684.5000      684.5
+kingston   nc          113    0.000000  2026-09-01   0.06     0  -               0      249.5000      249.5
+kingston   nc_neg      113    3.000000  2026-09-14   0.06    99  2026-09-06     99      668.5000      665.5
+kingston   gdd32       304    0.004951  2026-04-10  0.006     0  -               0     6507.0762    6507.08
+kingston   gdd40       304    0.004944  2026-03-28  0.006     0  -               0     4653.0031     4653.0
+kingston   gdd43       304    0.004956  2026-05-07  0.006     0  -               0     4023.1172    4023.12
+kingston   gdd45       304    0.004990  2026-04-01  0.006     0  -               0     3622.9333    3622.93
+kingston   gdd50       304    0.004991  2026-10-19  0.006     0  -               0     2693.5950     2693.6
+kingston   gdd32avg    304    0.000000  2026-08-23  0.006     0  -               0     6423.3900    6423.39
+kingston   gdd40avg    304    0.000000  2026-10-01  0.006     0  -               0     4515.5600    4515.56
+kingston   gdd43avg    304    0.000000  2026-09-21  0.006     0  -               0     3865.9100    3865.91
+kingston   gdd45avg    304    0.000000  2026-08-29  0.006     0  -               0     3453.9100    3453.91
+kingston   gdd50avg    304    0.000000  2026-09-17  0.006     0  -               0     2496.3300    2496.33
+kingston   corn        304    0.000000  2026-08-29  0.006     0  -               0     2853.8100    2853.81
+providence cp          113    0.990013  2026-12-13  0.006     3  2026-11-14      3       42.1529      42.15
+providence ch          113    0.000000  2026-09-01    0.5     0  -               0      650.0000      650.0
+providence ch45        113    0.000000  2026-09-01    0.5     0  -               0      695.0000      695.0
+providence utah        113    0.000000  2026-09-01   0.06     0  -               0      240.0000      240.0
+providence utah_neg    113    3.500000  2026-10-15   0.06    17  2026-09-22     17      732.5000      732.5
+providence putah       113    0.000000  2026-09-01   0.06     0  -               0      833.5000      833.5
+providence nc          113    0.000000  2026-09-01   0.06     0  -               0      131.5000      131.5
+providence nc_neg      113    3.000000  2026-09-22   0.06    19  2026-09-22     19      751.5000      751.5
+providence gdd32       304    0.004934  2026-03-22  0.006     0  -               0     7347.4192    7347.42
+providence gdd40       304    0.004997  2026-03-15  0.006     0  -               0     5411.5770    5411.58
+providence gdd43       304    0.004909  2026-01-22  0.006     0  -               0     4744.8859    4744.89
+providence gdd45       304    0.004973  2026-10-29  0.006     0  -               0     4317.0923    4317.09
+providence gdd50       304    0.004890  2026-04-07  0.006     0  -               0     3316.5503    3316.55
+providence gdd32avg    304    0.000000  2026-10-04  0.006     0  -               0     7309.2600    7309.26
+providence gdd40avg    304    0.000000  2026-10-03  0.006     0  -               0     5345.3500    5345.35
+providence gdd43avg    304    0.000000  2026-09-30  0.006     0  -               0     4664.8700    4664.87
+providence gdd45avg    304    0.000000  2026-10-11  0.006     0  -               0     4228.4200    4228.42
+providence gdd50avg    304    0.000000  2026-10-14  0.006     0  -               0     3204.0000     3204.0
+providence corn        304    0.000000  2026-09-24  0.006     0  -               0     3375.5400    3375.54
+
+Diagnostic alternatives (not the task's definitions):
+  kingston   utah_neg  max|diff|=0.000000 days>tol=  0 rounded-differs=  0 first>tol=-           | ALTERNATIVE: lowest point taken among end-of-day totals, not hourly totals
+  kingston   nc_neg    max|diff|=0.000000 days>tol=  0 rounded-differs=  0 first>tol=-           | ALTERNATIVE: lowest point taken among end-of-day totals, not hourly totals
+  kingston   cp        max|diff|=0.004844 days>tol=  0 rounded-differs=  0 first>tol=-           | ALTERNATIVE: same recursion, total read at the hour ending 23:00 (one hour before the end of the day)
+  kingston   cp        max|diff|=0.004844 days>tol=  0 rounded-differs=  0 first>tol=-           | ALTERNATIVE: same recursion, total read at the hour ending 22:00
+  kingston   cp        max|diff|=0.998725 days>tol=  3 rounded-differs=  4 first>tol=2026-10-20  | ALTERNATIVE: end value of the very first hour set to 0
+  kingston   cp        max|diff|=1.728463 days>tol= 78 rounded-differs= 78 first>tol=2026-10-06  | ALTERNATIVE: TK = T + 273.15
+  kingston   cp        max|diff|=1.512383 days>tol= 74 rounded-differs= 74 first>tol=2026-10-10  | ALTERNATIVE: end value of hour l formed with the temperature of hour l-1, converted with xi of hour l
+  kingston   gdd32     max|diff|=0.358493 days>tol=279 rounded-differs=283 first>tol=2026-01-07  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  kingston   gdd40     max|diff|=0.329293 days>tol=250 rounded-differs=250 first>tol=2026-01-08  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  kingston   gdd43     max|diff|=0.307441 days>tol=283 rounded-differs=284 first>tol=2026-01-10  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  kingston   gdd45     max|diff|=0.323456 days>tol=239 rounded-differs=239 first>tol=2026-01-10  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  kingston   gdd50     max|diff|=0.358767 days>tol=281 rounded-differs=286 first>tol=2026-01-10  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  kingston   gdd32avg  max|diff|=0.390000 days>tol=286 rounded-differs=286 first>tol=2026-01-07  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  kingston   gdd40avg  max|diff|=0.410000 days>tol=289 rounded-differs=289 first>tol=2026-01-10  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  kingston   gdd43avg  max|diff|=0.340000 days>tol=287 rounded-differs=287 first>tol=2026-01-14  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  kingston   gdd45avg  max|diff|=0.320000 days>tol=284 rounded-differs=284 first>tol=2026-01-14  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  kingston   gdd50avg  max|diff|=0.410000 days>tol=214 rounded-differs=214 first>tol=2026-03-26  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  kingston   corn      max|diff|=0.270000 days>tol=282 rounded-differs=282 first>tol=2026-01-09  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  providence utah_neg  max|diff|=0.000000 days>tol=  0 rounded-differs=  0 first>tol=-           | ALTERNATIVE: lowest point taken among end-of-day totals, not hourly totals
+  providence nc_neg    max|diff|=0.000000 days>tol=  0 rounded-differs=  0 first>tol=-           | ALTERNATIVE: lowest point taken among end-of-day totals, not hourly totals
+  providence cp        max|diff|=0.004677 days>tol=  0 rounded-differs=  0 first>tol=-           | ALTERNATIVE: same recursion, total read at the hour ending 23:00 (one hour before the end of the day)
+  providence cp        max|diff|=0.005085 days>tol=  0 rounded-differs=  1 first>tol=-           | ALTERNATIVE: same recursion, total read at the hour ending 22:00
+  providence cp        max|diff|=0.990013 days>tol=  3 rounded-differs=  3 first>tol=2026-11-14  | ALTERNATIVE: end value of the very first hour set to 0
+  providence cp        max|diff|=1.199603 days>tol= 71 rounded-differs= 71 first>tol=2026-10-07  | ALTERNATIVE: TK = T + 273.15
+  providence cp        max|diff|=1.228639 days>tol= 71 rounded-differs= 71 first>tol=2026-10-07  | ALTERNATIVE: end value of hour l formed with the temperature of hour l-1, converted with xi of hour l
+  providence gdd32     max|diff|=0.194476 days>tol=269 rounded-differs=281 first>tol=2026-01-08  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  providence gdd40     max|diff|=0.281598 days>tol=292 rounded-differs=292 first>tol=2026-01-08  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  providence gdd43     max|diff|=0.276232 days>tol=286 rounded-differs=292 first>tol=2026-01-08  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  providence gdd45     max|diff|=0.207078 days>tol=283 rounded-differs=284 first>tol=2026-01-08  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  providence gdd50     max|diff|=0.227901 days>tol=283 rounded-differs=285 first>tol=2026-01-09  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  providence gdd32avg  max|diff|=0.260000 days>tol=273 rounded-differs=273 first>tol=2026-01-07  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  providence gdd40avg  max|diff|=0.200000 days>tol=280 rounded-differs=280 first>tol=2026-01-10  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  providence gdd43avg  max|diff|=0.180000 days>tol=224 rounded-differs=224 first>tol=2026-01-10  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  providence gdd45avg  max|diff|=0.230000 days>tol=280 rounded-differs=280 first>tol=2026-01-14  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  providence gdd50avg  max|diff|=0.280000 days>tol=231 rounded-differs=231 first>tol=2026-03-09  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C
+  providence corn      max|diff|=0.150000 days>tol=292 rounded-differs=292 first>tol=2026-01-09  | ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C

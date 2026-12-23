@@ -1,0 +1,75 @@
+station,task,model,basis,days_compared,max_abs_diff,date_of_max_abs_diff,tolerance,days_over_tolerance,first_date_over_tolerance,days_where_my_rounded_value_differs,my_final_total,published_final_total
+kingston,A chill,cp,primary: definitions as given in the task,113,0.998725,2026-10-20,0.006,3,2026-10-20,4,41.840259,41.84
+kingston,A chill,ch,primary: definitions as given in the task,113,0.000000,2026-09-01,0.5,0,,0,585.000000,585.0
+kingston,A chill,ch45,primary: definitions as given in the task,113,0.000000,2026-09-01,0.5,0,,0,853.000000,853.0
+kingston,A chill,utah,primary: definitions as given in the task,113,0.000000,2026-09-01,0.06,0,,0,260.000000,260.0
+kingston,A chill,utah_neg,primary: definitions as given in the task,113,3.500000,2026-09-14,0.06,94,2026-09-06,94,599.500000,596.5
+kingston,A chill,putah,primary: definitions as given in the task,113,0.000000,2026-09-01,0.06,0,,0,684.500000,684.5
+kingston,A chill,nc,primary: definitions as given in the task,113,0.000000,2026-09-01,0.06,0,,0,249.500000,249.5
+kingston,A chill,nc_neg,primary: definitions as given in the task,113,3.000000,2026-09-14,0.06,99,2026-09-06,99,668.500000,665.5
+kingston,B heat,gdd32,primary: definitions as given in the task,304,0.004951,2026-04-10,0.006,0,,0,6507.076195,6507.08
+kingston,B heat,gdd40,primary: definitions as given in the task,304,0.004944,2026-03-28,0.006,0,,0,4653.003068,4653.0
+kingston,B heat,gdd43,primary: definitions as given in the task,304,0.004956,2026-05-07,0.006,0,,0,4023.117221,4023.12
+kingston,B heat,gdd45,primary: definitions as given in the task,304,0.004990,2026-04-01,0.006,0,,0,3622.933335,3622.93
+kingston,B heat,gdd50,primary: definitions as given in the task,304,0.004991,2026-10-19,0.006,0,,0,2693.595050,2693.6
+kingston,B heat,gdd32avg,primary: definitions as given in the task,304,0.000000,2026-08-23,0.006,0,,0,6423.390000,6423.39
+kingston,B heat,gdd40avg,primary: definitions as given in the task,304,0.000000,2026-10-01,0.006,0,,0,4515.560000,4515.56
+kingston,B heat,gdd43avg,primary: definitions as given in the task,304,0.000000,2026-09-21,0.006,0,,0,3865.910000,3865.91
+kingston,B heat,gdd45avg,primary: definitions as given in the task,304,0.000000,2026-08-29,0.006,0,,0,3453.910000,3453.91
+kingston,B heat,gdd50avg,primary: definitions as given in the task,304,0.000000,2026-09-17,0.006,0,,0,2496.330000,2496.33
+kingston,B heat,corn,primary: definitions as given in the task,304,0.000000,2026-08-29,0.006,0,,0,2853.810000,2853.81
+providence,A chill,cp,primary: definitions as given in the task,113,0.990013,2026-12-13,0.006,3,2026-11-14,3,42.152923,42.15
+providence,A chill,ch,primary: definitions as given in the task,113,0.000000,2026-09-01,0.5,0,,0,650.000000,650.0
+providence,A chill,ch45,primary: definitions as given in the task,113,0.000000,2026-09-01,0.5,0,,0,695.000000,695.0
+providence,A chill,utah,primary: definitions as given in the task,113,0.000000,2026-09-01,0.06,0,,0,240.000000,240.0
+providence,A chill,utah_neg,primary: definitions as given in the task,113,3.500000,2026-10-15,0.06,17,2026-09-22,17,732.500000,732.5
+providence,A chill,putah,primary: definitions as given in the task,113,0.000000,2026-09-01,0.06,0,,0,833.500000,833.5
+providence,A chill,nc,primary: definitions as given in the task,113,0.000000,2026-09-01,0.06,0,,0,131.500000,131.5
+providence,A chill,nc_neg,primary: definitions as given in the task,113,3.000000,2026-09-22,0.06,19,2026-09-22,19,751.500000,751.5
+providence,B heat,gdd32,primary: definitions as given in the task,304,0.004934,2026-03-22,0.006,0,,0,7347.419167,7347.42
+providence,B heat,gdd40,primary: definitions as given in the task,304,0.004997,2026-03-15,0.006,0,,0,5411.577018,5411.58
+providence,B heat,gdd43,primary: definitions as given in the task,304,0.004909,2026-01-22,0.006,0,,0,4744.885850,4744.89
+providence,B heat,gdd45,primary: definitions as given in the task,304,0.004973,2026-10-29,0.006,0,,0,4317.092251,4317.09
+providence,B heat,gdd50,primary: definitions as given in the task,304,0.004890,2026-04-07,0.006,0,,0,3316.550311,3316.55
+providence,B heat,gdd32avg,primary: definitions as given in the task,304,0.000000,2026-10-04,0.006,0,,0,7309.260000,7309.26
+providence,B heat,gdd40avg,primary: definitions as given in the task,304,0.000000,2026-10-03,0.006,0,,0,5345.350000,5345.35
+providence,B heat,gdd43avg,primary: definitions as given in the task,304,0.000000,2026-09-30,0.006,0,,0,4664.870000,4664.87
+providence,B heat,gdd45avg,primary: definitions as given in the task,304,0.000000,2026-10-11,0.006,0,,0,4228.420000,4228.42
+providence,B heat,gdd50avg,primary: definitions as given in the task,304,0.000000,2026-10-14,0.006,0,,0,3204.000000,3204.0
+providence,B heat,corn,primary: definitions as given in the task,304,0.000000,2026-09-24,0.006,0,,0,3375.540000,3375.54
+kingston,A chill,utah_neg,"ALTERNATIVE: lowest point taken among end-of-day totals, not hourly totals",113,0.000000,2026-09-01,0.06,0,,0,596.500000,596.5
+kingston,A chill,nc_neg,"ALTERNATIVE: lowest point taken among end-of-day totals, not hourly totals",113,0.000000,2026-09-01,0.06,0,,0,665.500000,665.5
+kingston,A chill,cp,"ALTERNATIVE: same recursion, total read at the hour ending 23:00 (one hour before the end of the day)",113,0.004844,2026-10-11,0.006,0,,0,41.840253,41.84
+kingston,A chill,cp,"ALTERNATIVE: same recursion, total read at the hour ending 22:00",113,0.004844,2026-10-11,0.006,0,,0,41.840247,41.84
+kingston,A chill,cp,ALTERNATIVE: end value of the very first hour set to 0,113,0.998725,2026-10-20,0.006,3,2026-10-20,4,41.840259,41.84
+kingston,A chill,cp,ALTERNATIVE: TK = T + 273.15,113,1.728463,2026-12-12,0.006,78,2026-10-06,78,43.181620,41.84
+kingston,A chill,cp,"ALTERNATIVE: end value of hour l formed with the temperature of hour l-1, converted with xi of hour l",113,1.512383,2026-12-20,0.006,74,2026-10-10,74,42.900608,41.84
+kingston,B heat,gdd32,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.358493,2026-05-23,0.006,279,2026-01-07,283,6506.873893,6507.08
+kingston,B heat,gdd40,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.329293,2026-05-23,0.006,250,2026-01-08,250,4652.834862,4653.0
+kingston,B heat,gdd43,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.307441,2026-08-27,0.006,283,2026-01-10,284,4022.991222,4023.12
+kingston,B heat,gdd45,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.323456,2026-08-27,0.006,239,2026-01-10,239,3622.832964,3622.93
+kingston,B heat,gdd50,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.358767,2026-08-27,0.006,281,2026-01-10,286,2693.564254,2693.6
+kingston,B heat,gdd32avg,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.390000,2026-05-23,0.006,286,2026-01-07,286,6423.150000,6423.39
+kingston,B heat,gdd40avg,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.410000,2026-05-23,0.006,289,2026-01-10,289,4515.300000,4515.56
+kingston,B heat,gdd43avg,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.340000,2026-05-23,0.006,287,2026-01-14,287,3865.650000,3865.91
+kingston,B heat,gdd45avg,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.320000,2026-05-23,0.006,284,2026-01-14,284,3453.750000,3453.91
+kingston,B heat,gdd50avg,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.410000,2026-08-27,0.006,214,2026-03-26,214,2496.350000,2496.33
+kingston,B heat,corn,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.270000,2026-08-27,0.006,282,2026-01-09,282,2853.800000,2853.81
+providence,A chill,utah_neg,"ALTERNATIVE: lowest point taken among end-of-day totals, not hourly totals",113,0.000000,2026-09-01,0.06,0,,0,732.500000,732.5
+providence,A chill,nc_neg,"ALTERNATIVE: lowest point taken among end-of-day totals, not hourly totals",113,0.000000,2026-09-01,0.06,0,,0,751.500000,751.5
+providence,A chill,cp,"ALTERNATIVE: same recursion, total read at the hour ending 23:00 (one hour before the end of the day)",113,0.004677,2026-10-26,0.006,0,,0,42.152923,42.15
+providence,A chill,cp,"ALTERNATIVE: same recursion, total read at the hour ending 22:00",113,0.005085,2026-12-19,0.006,0,,1,42.152923,42.15
+providence,A chill,cp,ALTERNATIVE: end value of the very first hour set to 0,113,0.990013,2026-12-13,0.006,3,2026-11-14,3,42.152923,42.15
+providence,A chill,cp,ALTERNATIVE: TK = T + 273.15,113,1.199603,2026-11-14,0.006,71,2026-10-07,71,42.521264,42.15
+providence,A chill,cp,"ALTERNATIVE: end value of hour l formed with the temperature of hour l-1, converted with xi of hour l",113,1.228639,2026-12-10,0.006,71,2026-10-07,71,41.222910,42.15
+providence,B heat,gdd32,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.194476,2026-09-16,0.006,269,2026-01-08,281,7347.264476,7347.42
+providence,B heat,gdd40,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.281598,2026-09-16,0.006,292,2026-01-08,292,5411.508524,5411.58
+providence,B heat,gdd43,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.276232,2026-09-16,0.006,286,2026-01-08,292,4744.825415,4744.89
+providence,B heat,gdd45,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.207078,2026-09-16,0.006,283,2026-01-08,284,4316.967648,4317.09
+providence,B heat,gdd50,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.227901,2026-09-16,0.006,283,2026-01-09,285,3316.500187,3316.55
+providence,B heat,gdd32avg,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.260000,2026-10-31,0.006,273,2026-01-07,273,7309.000000,7309.26
+providence,B heat,gdd40avg,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.200000,2026-09-16,0.006,280,2026-01-10,280,5345.200000,5345.35
+providence,B heat,gdd43avg,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.180000,2026-09-16,0.006,224,2026-01-10,224,4664.700000,4664.87
+providence,B heat,gdd45avg,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.230000,2026-09-16,0.006,280,2026-01-14,280,4228.300000,4228.42
+providence,B heat,gdd50avg,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.280000,2026-09-16,0.006,231,2026-03-09,231,3204.000000,3204.0
+providence,B heat,corn,"ALTERNATIVE: F values used as shown, without recovering the exact tenths of deg C",304,0.150000,2026-05-21,0.006,292,2026-01-09,292,3375.400000,3375.54
