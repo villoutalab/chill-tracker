@@ -30,6 +30,11 @@ season_block <- function(id, family, label, in_progress, cur, store) {
   dates <- tot$date
   today_key <- md_key(max(dates))
   today_index <- match(today_key, keys)
+  # A season that began more than two weeks late (a station that started or came back in mid-season)
+  # cannot be held against a normal. Two weeks cost almost nothing: early September brings no chill,
+  # early January no heat.
+  season_start <- if (family == "chill") chill_season_start(label) else heat_season_start(label)
+  comparable <- as.integer(min(dates) - season_start) <= 15
 
   prev <- seasons_before(store, id, family, label)
   prev <- prev[prev$days > 0, ]                         # seasons without data are not shown
@@ -48,7 +53,7 @@ season_block <- function(id, family, label, in_progress, cur, store) {
     nm <- normals_from(um)
     if (!all(is.na(nm$p50))) {
       normal[[m]] <- list(p10 = num(nm$p10, dg), p50 = num(nm$p50, dg), p90 = num(nm$p90, dg))
-      vs[[m]] <- days_vs_normal(utils::tail(tot[[m]], 1), today_index, nm$p50)
+      if (comparable) vs[[m]] <- days_vs_normal(utils::tail(tot[[m]], 1), today_index, nm$p50)
     }
     for (i in seq_len(nrow(prev))) {
       l <- prev$season[i]

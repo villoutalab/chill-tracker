@@ -1,7 +1,9 @@
 # The daily update: download, check, compute, test, and publish only if every
-# check passes. Results go to the branch "site" (replaced each time, so the
-# repository does not grow); a one-line record of each run goes to runs.csv.
-# The schedule only runs from the repository's main branch.
+# check passes. From the main branch, results go to the branch "site" (replaced
+# each time, so the repository does not grow) and a one-line record of each run
+# goes to runs.csv. From a working branch the same run is a rehearsal: its
+# results go to "site-preview" and nothing is recorded. The schedule only runs
+# from the main branch.
 name: update
 
 on:
@@ -75,7 +77,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           through="$(Rscript -e 'cat(jsonlite::fromJSON("site/data/status.json")$data_through)')"
-          bash scripts/publish_branch.sh site site "data through ${through} (code ${GITHUB_SHA::7})"
+          target="site"; if [ "${GITHUB_REF_NAME}" != "main" ]; then target="site-preview"; fi
+          bash scripts/publish_branch.sh site "${target}" "data through ${through} (code ${GITHUB_SHA::7})"
       - name: Record the run
         if: always()
         shell: bash
@@ -88,8 +91,10 @@ jobs:
           echo "{\"workflow\":\"update\",\"status\":\"${{ job.status }}\",\"update_step\":\"${{ steps.update.outcome }}\",\"refs_step\":\"${{ steps.refs.outcome }}\",\"sha\":\"${GITHUB_SHA}\",\"ref\":\"${GITHUB_REF_NAME}\",\"run_id\":\"${GITHUB_RUN_ID}\",\"event\":\"${GITHUB_EVENT_NAME}\",\"data_through\":\"${through}\",\"finished\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" > log/status.json
           if [ -f site/data/status.json ]; then cp site/data/status.json log/checks.json; fi
           if [ -f site/data/stations.json ]; then cp site/data/stations.json log/stations.json; fi
-          bash scripts/publish_branch.sh log log-update "update ${GITHUB_SHA::7} ${{ job.status }}"
-          # one line per run on the code branch: an audit trail, and the activity that keeps the schedule alive
+          logs="log-update"; if [ "${GITHUB_REF_NAME}" != "main" ]; then logs="log-update-preview"; fi
+          bash scripts/publish_branch.sh log "${logs}" "update ${GITHUB_SHA::7} ${{ job.status }}"
+          if [ "${GITHUB_REF_NAME}" != "main" ]; then exit 0; fi
+          # one line per run on the main branch: an audit trail, and the activity that keeps the schedule alive
           git config user.name "chill-tracker bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           [ -f runs.csv ] || echo "finished_utc,event,code,result,data_through,hourly_stations_fresh" > runs.csv

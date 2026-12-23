@@ -9,7 +9,7 @@ name: history
 
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [main]
     paths:
       - 'history/REBUILD'
   workflow_dispatch:

@@ -69,6 +69,9 @@ test_that("history build and daily update work end to end on synthetic weather",
   expect_equal(f$chill$first_day, "2026-09-13")
   expect_true(f$chill$estimated)
   expect_equal(f$status$level, "amber")
+  expect_false(is.null(f$chill$vs_normal_days$cp))             # twelve days late in September: still comparable
+  expect_false(is.null(f$heat$normal))
+  expect_null(f$heat$vs_normal_days)                           # a heat season that began in September is not
 
   s <- jsonlite::fromJSON(file.path(tmp, "site", "data", "station", "smithfield.json"), simplifyVector = FALSE)
   expect_null(s$chill$normal)                                  # too few seasons for a normal
