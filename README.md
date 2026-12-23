@@ -4,7 +4,7 @@ Winter chill and growing degree days for Rhode Island and nearby Connecticut and
 
 Run by the Villouta Lab, Controlled Environment Agriculture, University of Rhode Island ([villoutalab.com](https://villoutalab.com)).
 
-**Status: under construction.** Nothing here has been validated yet. Do not use these numbers for decisions.
+**Status: in testing, not launched.** The calculations have been checked against reference implementations and against the stations' own records, and the page for growers is under review. Until the lab announces the page, treat these numbers as provisional.
 
 ## What this repository holds
 
@@ -12,6 +12,8 @@ Run by the Villouta Lab, Controlled Environment Agriculture, University of Rhode
 - `tests/`: tests that compare the calculations with reference implementations and published examples.
 - `scripts/` and `.github/workflows/`: the jobs that run on GitHub's servers.
 - `stations.csv`: the weather stations.
+- `web/`: the page growers see (`index.html` and `app.js`), the methods page (`methods.html`, built from `METHODS.md`) and their images and town list. Every run publishes it next to the data it reads.
+- `tools/`: scripts that build the methods page and the town and ZIP code list, and that click through the page to check it.
 - `METHODS.md`: the conventions and references.
 
 ## Data sources
