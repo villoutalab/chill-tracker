@@ -13,7 +13,7 @@ CODE_VERSION <- function() {
 compute_stations <- function(st, first_day, last_day, collect = collect_hourly, fetch_daily = fetch_acis_daily) {
   first_day <- as.Date(first_day); last_day <- as.Date(last_day)
   col <- collect(st, first_day, last_day)
-  res <- list(); notes <- col$notes
+  res <- list(); notes <- col$notes; failed <- col$failed
   for (id in st$id[st$kind == "hourly"]) {
     p <- process_hourly(st, id, col)
     res[[id]] <- list(kind = "hourly", p = p, data_through = p$data_through)
@@ -23,13 +23,13 @@ compute_stations <- function(st, first_day, last_day, collect = collect_hourly, 
     s <- tryCatch({
       d <- fetch_daily(st$source_id[i], first_day - 1, last_day + 1)
       shape_daily(d, first_day, last_day)
-    }, error = function(e) { notes <<- c(notes, paste0(id, ": download failed (", conditionMessage(e), ")")); NULL })
+    }, error = function(e) { notes <<- c(notes, paste0(id, ": download failed (", substr(conditionMessage(e), 1, 160), ")")); failed <<- c(failed, id); NULL })
     through <- if (is.null(s) || is.null(s$daily)) as.Date(NA) else max(s$daily$date)
     res[[id]] <- list(kind = "daily", d = if (is.null(s)) NULL else s$daily, obs_hour = if (is.null(s)) NA else s$obs_hour,
                       morning = if (is.null(s)) NA else s$morning, data_through = through)
     if (!is.null(s) && !is.null(s$daily)) log_msg("  ", id, ": ", nrow(s$daily), " days from RCC-ACIS, observed at hour ", format(s$obs_hour))
   }
-  list(res = res, grid = col$grid, notes = notes, first_day = first_day, last_day = last_day)
+  list(res = res, grid = col$grid, notes = notes, failed = failed, first_day = first_day, last_day = last_day)
 }
 
 # One station, one season. Returns NULL when the station has nothing for it.
@@ -151,8 +151,10 @@ build_history_year <- function(store, st, year, as_of, collect = collect_hourly,
   last <- max(as.Date(vapply(todo, function(s) as.character(if (s$family == "chill") chill_season_end(s$label) else heat_season_end(s$label)), ""))) + 1
   log_msg("history: block ", year, " (", format(first), " to ", format(last), "), seasons: ", paste(vapply(todo, function(s) paste(s$family, s$label), ""), collapse = ", "))
   cs <- compute_stations(st, first, last, collect, fetch_daily)
+  if (length(cs$failed)) log_msg("  not stored, to be asked for again (download failed): ", paste(cs$failed, collapse = ", "))
   for (s in todo) for (i in seq_len(nrow(st))) {
     id <- st$id[i]
+    if (id %in% cs$failed) next                             # a failed download is not "no data"
     end <- if (s$family == "chill") chill_season_end(s$label) else heat_season_end(s$label)
     x <- station_season(st[i, ], cs$res[[id]], s$family, s$label, end)
     if (is.null(x)) { store <- store_absent(store, id, s$family, s$label); next }

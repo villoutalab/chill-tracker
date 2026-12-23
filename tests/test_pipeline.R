@@ -235,3 +235,17 @@ test_that("the comparison with official daily values moves a morning reading's h
   late <- function(sid, from, to) { x <- fake("B", from, to); x$obs_hour_max <- x$obs_hour_min <- NA; x }
   expect_equal(source_match(st[2, ], res, as.Date("2026-12-10"), fetch = late)$tmax_bias, 1)
 })
+
+test_that("a failed download is not stored as a season without data", {
+  source(file.path(root, "tests", "mock_sources.R"))
+  st <- load_stations(root)
+  st <- st[st$id %in% c("kingston", "providence", "nfoster"), ]
+  failing <- function(st, a, b) { x <- mock_collect(st, a, b); x$raw$providence[] <- NA; x$failed <- "providence"; x }
+  store <- list(tables = list(), seasons = read_season_table(tempfile()))
+  store <- build_history_year(store, st, 2025, as.Date("2026-12-23"), failing, mock_daily)
+  expect_false("providence" %in% store$seasons$id)
+  expect_true(all(c("kingston", "nfoster") %in% store$seasons$id))
+  # asked again next time: the block is not complete while a station is missing from the table
+  again <- build_history_year(store, st, 2025, as.Date("2026-12-23"), mock_collect, mock_daily)
+  expect_true("providence" %in% again$seasons$id)
+})

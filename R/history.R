@@ -1,19 +1,21 @@
 # history.R
-# Finished seasons. Each station has two small files of daily running totals,
-# history/<id>_chill.csv.gz and history/<id>_heat.csv.gz, and one shared table,
-# history/seasons.csv, that says how complete each season was.
+# Finished seasons. Each station has two files of daily running totals,
+# history/<id>_chill.csv and history/<id>_heat.csv, and one shared table,
+# history/seasons.csv, that says how complete each season was. Plain text on
+# purpose: anyone can open them, and adding a season adds lines instead of
+# replacing a whole compressed file.
 # Normals, "last season" and the "past years" bars are all read from here.
 
 HISTORY_SEASONS <- 20            # seasons that make up "normal"
 USABLE_MAX_FILLED <- 10          # percent of hours (or days) that may be estimates in a season used for normals
 TOO_INCOMPLETE <- 25             # above this share of estimates a past season is not kept at all
 
-history_path <- function(dir, id, family) file.path(dir, sprintf("%s_%s.csv.gz", id, family))
+history_path <- function(dir, id, family) file.path(dir, sprintf("%s_%s.csv", id, family))
 
 read_history <- function(dir, id, family) {
   p <- history_path(dir, id, family)
   if (!file.exists(p)) return(NULL)
-  h <- utils::read.csv(gzfile(p), stringsAsFactors = FALSE, colClasses = c(season = "character"))
+  h <- utils::read.csv(p, stringsAsFactors = FALSE, colClasses = c(season = "character"))
   h$date <- as.Date(h$date)
   h
 }
@@ -21,9 +23,7 @@ read_history <- function(dir, id, family) {
 write_history <- function(dir, id, family, h) {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   h <- h[order(h$season, h$date), ]
-  con <- gzfile(history_path(dir, id, family), "w")
-  on.exit(close(con))
-  utils::write.csv(h, con, row.names = FALSE, quote = FALSE)
+  utils::write.csv(h, history_path(dir, id, family), row.names = FALSE, quote = FALSE)
 }
 
 read_season_table <- function(dir) {

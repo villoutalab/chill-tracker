@@ -111,15 +111,20 @@ fetch_awdb_station <- function(triplet) {
   st[[1]]
 }
 
+# The site's clock: the service reports dataTimeZone -5 for it (read
+# 2026-12-23), Eastern Standard Time all year.
+SCAN_CLOCK <- -5
+
 # Hourly air temperature observed on the hour. `from` and `to` are UTC times.
-# Returns time (UTC) and temp_c.
-fetch_awdb_hourly <- function(triplet, from, to, tz_hours = -5) {
+# Returns time (UTC) and temp_c. Few tries: the service is at times out of
+# reach from GitHub's servers for many minutes, and the next run asks again.
+fetch_awdb_hourly <- function(triplet, from, to, tz_hours = SCAN_CLOCK) {
   loc <- function(t) format(as.POSIXct(t, tz = "UTC") + tz_hours * 3600, "%Y-%m-%d %H:%M", tz = "UTC")
   url <- paste0(AWDB_URL, "/data?stationTriplets=", url_encode(triplet),
                 "&elements=TOBS&duration=HOURLY",
                 "&beginDate=", url_encode(loc(from)), "&endDate=", url_encode(loc(to)),
                 "&periodRef=END&returnFlags=false")
-  parse_awdb(http_get(url), tz_hours)
+  parse_awdb(http_get(url, tries = min(3, getOption("chill.tries", 5))), tz_hours)
 }
 
 parse_awdb <- function(txt, tz_hours = -5) {

@@ -29,14 +29,15 @@ neighbour_order <- function(st, id) {
 # Downloads for a span of EST days
 # ---------------------------------------------------------------------------
 
-# Returns list(grid, raw, extra):
-#   raw   named list, one numeric vector per hourly station on `grid` (NA = no report)
-#   extra for USCRN stations: hour_max, hour_min, backup, t_avg
-#   notes character vector of things worth reporting
+# Returns list(grid, raw, extra, notes, failed):
+#   raw    named list, one numeric vector per hourly station on `grid` (NA = no report)
+#   extra  for USCRN stations: hour_max, hour_min, backup, t_avg
+#   notes  character vector of things worth reporting
+#   failed ids of stations whose download failed (as opposed to: no data there)
 collect_hourly <- function(st, first_day, last_day) {
   grid <- hour_grid(first_day, last_day)
   from <- grid[1] - 3600; to <- grid[length(grid)] + 1800
-  raw <- list(); extra <- list(); notes <- character(0)
+  raw <- list(); extra <- list(); notes <- character(0); failed <- character(0)
   on_grid <- function(time, value) { out <- rep(NA_real_, length(grid)); p <- match(as.numeric(time), as.numeric(grid)); out[p[!is.na(p)]] <- value[!is.na(p)]; out }
 
   # every airport in one request (see fetch_iem)
@@ -69,21 +70,20 @@ collect_hourly <- function(st, first_day, last_day) {
         }
         extra[[id]] <- ex
       } else if (st$network[i] == "SCAN") {
-        tz <- tryCatch({ s <- fetch_awdb_station(st$source_id[i]); if (is.null(s$dataTimeZone)) -5 else as.numeric(s$dataTimeZone) },
-                       error = function(e) { notes <<- c(notes, paste0(id, ": station facts not read (", conditionMessage(e), "); clock taken as UTC-5")); -5 })
-        a <- fetch_awdb_hourly(st$source_id[i], from, to, tz)
-        log_msg("  ", id, ": ", nrow(a), " hours from NRCS (clock UTC", sprintf("%+g", tz), ")")
+        a <- fetch_awdb_hourly(st$source_id[i], from, to, SCAN_CLOCK)
+        log_msg("  ", id, ": ", nrow(a), " hours from NRCS")
         raw[[id]] <- on_grid(a$time, a$temp_c)
       } else stop("unknown network ", st$network[i])
       TRUE
     }, error = function(e) {
-      notes <<- c(notes, paste0(id, ": download failed (", conditionMessage(e), ")"))
+      notes <<- c(notes, paste0(id, ": download failed (", substr(conditionMessage(e), 1, 160), ")"))
+      failed <<- c(failed, id)
       log_msg("  ", id, ": DOWNLOAD FAILED: ", conditionMessage(e))
       FALSE
     })
     if (!isTRUE(res) || is.null(raw[[id]])) raw[[id]] <- rep(NA_real_, length(grid))
   }
-  list(grid = grid, raw = raw, extra = extra, notes = notes)
+  list(grid = grid, raw = raw, extra = extra, notes = notes, failed = failed)
 }
 
 # ---------------------------------------------------------------------------

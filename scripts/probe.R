@@ -1,14 +1,19 @@
 # probe.R
 # A contact with each data source: download a few days, show what comes back
 # and keep small raw samples. Nothing here is published to growers.
-# Usage: Rscript scripts/probe.R OUT_DIR
+# Usage: Rscript scripts/probe.R OUT_DIR [section ...]
 #
 # What the first run (2026-12-23) settled is not asked again: the airport
 # service refuses bursts of requests, so this script asks it four times only,
 # twenty seconds apart; Kingston's yearly files exist from 2002 on.
 
+# Sections: airports kingston scan daily official. Name some after OUT_DIR, or
+# list them on the first line of scripts/probe.sections, to run only those.
 args <- commandArgs(trailingOnly = TRUE)
 out <- if (length(args)) args[1] else "out"
+picked <- args[-1]
+if (!length(picked) && file.exists("scripts/probe.sections")) picked <- strsplit(trimws(readLines("scripts/probe.sections", n = 1, warn = FALSE)), "[ ,]+")[[1]]
+want <- function(name) !length(picked) || "all" %in% picked || name %in% picked
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
 for (f in c("models.R", "util.R", "fetch.R", "hourly.R", "seasons.R", "pipeline.R")) source(file.path("R", f))
 options(chill.tries = 3, chill.pause = 5, chill.pause_429 = 45, chill.timeout = 90, chill.iem_pause = 20)
@@ -43,6 +48,7 @@ grid <- hour_grid(today - 4, today - 1)
 from <- grid[1] - 3600; to <- now
 
 # ---------------------------------------------------------------- airports
+if (want("airports")) {
 section("Iowa Environmental Mesonet: airports, the last four days")
 asos <- st[st$network == "ASOS", ]
 obs <- attempt("IEM all stations", fetch_iem(asos$source_id, from, to))
@@ -78,8 +84,10 @@ if (!is.null(r)) for (s in c("UUU", "OQU")) {
   cat("  share of hours with a value, by month:\n  ", by_month(g13, reports_to_hourly(o$time, o$temp_c, g13)), "\n", sep = "")
   if (nrow(o)) cat("  share of values that are whole degrees C: ", round(mean(abs(o$temp_c - round(o$temp_c)) < 1e-9), 2), "\n", sep = "")
 }
+}
 
 # ---------------------------------------------------------------- Kingston
+if (want("kingston")) {
 section("NCEI: Kingston, U.S. Climate Reference Network")
 yr <- as.integer(format(today, "%Y"))
 for (f in c(st$source_id[st$network == "USCRN"], st$backup_source_id[st$network == "USCRN"])) {
@@ -90,8 +98,10 @@ for (f in c(st$source_id[st$network == "USCRN"], st$backup_source_id[st$network 
   g <- match(as.numeric(grid), as.numeric(a$time))
   cat("  of the last ", length(grid), " grid hours, T_CALC present: ", sum(!is.na(a$t_calc[g])), "\n", sep = "")
 }
+}
 
 # ---------------------------------------------------------------- SCAN
+if (want("scan")) {
 section("NRCS AWDB: Narragansett Tribal SCAN site")
 trip <- st$source_id[st$network == "SCAN"]
 url <- paste0(AWDB_URL, "/stations?stationTriplets=", url_encode(trip), "&returnStationElements=true&activeOnly=false")
@@ -142,26 +152,39 @@ if (!is.null(a)) {
   for (y in unique(yr_of)) cat("  ", by_month(gall[yr_of == y], v[yr_of == y]), "\n", sep = "")
   if (nrow(a)) cat("temperature range in the record: ", min(a$temp_c), " to ", max(a$temp_c), " C\n", sep = "")
 }
+}
 
 # ---------------------------------------------------------------- ACIS
-section("RCC-ACIS: daily stations with the hour of observation")
+if (want("daily")) {
+section("RCC-ACIS: daily stations, and the hour at which they are read, year by year")
 for (sid in st$source_id[st$network == "COOP"]) {
   r <- attempt(paste("ACIS", sid), {
-    d <- fetch_acis_daily(sid, today - 20, today)
-    s <- shape_daily(d, today - 20, today)
-    cat(sid, " ", attr(d, "meta")$name, ": hour of observation ", format(s$obs_hour), "  morning observer: ", s$morning,
-        "  days with both values: ", sum(!is.na(d$tmax_f) & !is.na(d$tmin_f)), " of ", nrow(d), "\n", sep = "")
+    d <- fetch_acis_daily(sid, as.Date("2004-08-01"), today)
+    cat(sid, " ", attr(d, "meta")$name, ": ", nrow(d), " days asked, ", sum(!is.na(d$tmax_f) & !is.na(d$tmin_f)), " with both values\n", sep = "")
+    cat("  other names of this record: ", paste(unlist(attr(d, "meta")$sids), collapse = "; "), "\n", sep = "")
+    have <- !is.na(d$tmax_f)
+    tab <- table(year = format(d$date[have], "%Y"), hour = d$obs_hour_max[have], useNA = "ifany")
+    cat("  days with a high, by year (rows) and hour of reading (columns):\n"); print(tab)
+    recent <- d[d$date >= today - 120 & have, ]
+    runs <- rle(as.character(recent$obs_hour_max)); ends <- cumsum(runs$lengths); starts <- ends - runs$lengths + 1
+    cat("  hour of reading over the last 120 days: ", paste0(format(recent$date[starts], "%b %d"), " to ", format(recent$date[ends], "%b %d"), " at ", runs$values, collapse = "; "), "\n", sep = "")
+    save_text(paste0("acis_recent_", sid, ".csv"), c("date,tmax_f,tmin_f,hour_max,hour_min", sprintf("%s,%s,%s,%s,%s", recent$date, recent$tmax_f, recent$tmin_f, recent$obs_hour_max, recent$obs_hour_min)))
     TRUE })
 }
+}
+
+if (want("official")) {
 section("RCC-ACIS: official daily values for the hourly stations (cross-check source)")
 for (sid in st$acis_sid[st$kind == "hourly" & !is.na(st$acis_sid)]) {
   r <- attempt(paste("ACIS", sid), {
-    d <- fetch_acis_daily(sid, today - 6, today - 1)
+    d <- fetch_acis_daily(sid, today - 40, today - 1)
     oh <- c(d$obs_hour_max, d$obs_hour_min)
-    cat(sprintf("  %-12s %-34s read at hour %-9s %s\n", sid, substr(attr(d, "meta")$name, 1, 34), paste(sort(unique(oh)), collapse = ","),
-                paste0(ifelse(is.na(d$tmax_f), "M", d$tmax_f), "/", ifelse(is.na(d$tmin_f), "M", d$tmin_f), collapse = "  ")))
+    cat(sprintf("  %-12s %-34s read at hour %-9s last 6 days: %s\n", sid, substr(attr(d, "meta")$name, 1, 34), paste(sort(unique(oh)), collapse = ","),
+                paste0(ifelse(is.na(d$tmax_f), "M", d$tmax_f), "/", ifelse(is.na(d$tmin_f), "M", d$tmin_f))[(nrow(d) - 5):nrow(d)] |> paste(collapse = "  ")))
     cat("               other names of this record: ", paste(unlist(attr(d, "meta")$sids), collapse = "; "), "\n", sep = "")
+    save_text(paste0("acis_official_", gsub("[^A-Za-z0-9]", "", sid), ".csv"), c("date,tmax_f,tmin_f,hour_max,hour_min", sprintf("%s,%s,%s,%s,%s", d$date, d$tmax_f, d$tmin_f, d$obs_hour_max, d$obs_hour_min)))
     TRUE })
+}
 }
 
 section("done")

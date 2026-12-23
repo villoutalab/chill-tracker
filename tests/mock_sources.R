@@ -36,7 +36,7 @@ mock_collect <- function(st, first_day, last_day) {
                           t_avg = ifelse(is.na(x), NA, full), backup = mock_temp(grid, offset = (j - 6) * 0.4 + 0.3))
     }
   }
-  list(grid = grid, raw = raw, extra = extra, notes = character(0))
+  list(grid = grid, raw = raw, extra = extra, notes = character(0), failed = character(0))
 }
 
 # A morning observer: the high written on day D was reached on D - 1.
