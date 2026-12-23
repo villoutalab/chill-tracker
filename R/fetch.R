@@ -75,12 +75,20 @@ reports_to_hourly <- function(time, temp_c, grid) {
 
 # Returns time (UTC, end of the hour), t_calc (mean of the last 5 minutes),
 # t_avg (mean of the hour), t_max and t_min (extremes within the hour).
+# With options(chill.cache_dir = FOLDER) a file that was downloaded once in a
+# run is read from that folder the next time (the validation asks for the same
+# years in several places).
 fetch_uscrn <- function(station_file, years) {
+  cache <- getOption("chill.cache_dir", "")
   parts <- lapply(years, function(y) {
-    url <- sprintf("%s/%d/CRNH0203-%d-%s.txt", USCRN_URL, y, y, station_file)
-    txt <- tryCatch(http_get(url), error = function(e) {
+    name <- sprintf("CRNH0203-%d-%s.txt", y, station_file)
+    kept <- if (nzchar(cache)) file.path(cache, name) else ""
+    if (nzchar(kept) && file.exists(kept)) return(parse_uscrn(paste(readLines(kept, warn = FALSE), collapse = "\n")))
+    txt <- tryCatch(http_get(sprintf("%s/%d/%s", USCRN_URL, y, name)), error = function(e) {
       log_msg("  no USCRN file for ", station_file, " ", y, ": ", conditionMessage(e)); NULL })
-    if (is.null(txt)) NULL else parse_uscrn(txt)
+    if (is.null(txt)) return(NULL)
+    if (nzchar(kept)) writeLines(txt, kept, useBytes = TRUE)
+    parse_uscrn(txt)
   })
   do.call(rbind, parts)
 }

@@ -129,3 +129,19 @@ test_that("hourly curve from daily highs and lows equals chillR", {
   expect_equal(unname(ours), unname(ref), tolerance = 1e-10)
   expect_false(anyNA(ours))
 })
+
+test_that("single-sine degree days match the UC IPM calculator on the Degree Days Validation Challenge", {
+  dir <- file.path(root, "tests", "fixtures", "degree-day-challenge")
+  key <- read.csv(file.path(dir, "ucipm_low50_high70_all.csv"), stringsAsFactors = FALSE)
+  wx <- read.csv(file.path(dir, "espartoa-weather-2020.csv"), stringsAsFactors = FALSE)
+  expect_equal(nrow(key), 366)
+  expect_equal(key$tmin, wx$tmin); expect_equal(key$tmax, wx$tmax)
+  ours <- gdd_sine(key$tmin, key$tmax, 50, 70)                # lower 50 F, upper 70 F, horizontal cutoff
+  # the published answers are rounded to two decimals
+  expect_lt(max(abs(ours - key$sngsine_horiz)), 0.006)
+  expect_lt(abs(sum(ours) - sum(key$sngsine_horiz)), 0.05)
+  # the tracker itself uses no upper threshold: same answer wherever the high stays at or below 70 F
+  free <- key$tmax <= 70
+  expect_gt(sum(free), 100)
+  expect_lt(max(abs(gdd_sine(key$tmin, key$tmax, 50)[free] - key$sngsine_horiz[free])), 0.006)
+})

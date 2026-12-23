@@ -1,0 +1,77 @@
+# The measurements behind the validation report: how complete the stations
+# are, ten station-days laid out for checking by hand, a clock check of the
+# SCAN site, and how well chill estimated from daily highs and lows matches
+# chill measured hour by hour. Runs when the script or its list of sections
+# changes, or by hand. Output goes to the branch "log-validate".
+name: validate
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - '.github/workflows/validate.yml'
+      - 'scripts/validate.R'
+      - 'scripts/validate.sections'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: validate
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - name: Install what the tracker itself needs
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::jsonlite
+            any::curl
+            any::testthat
+          dependencies: '"hard"'
+          install-quarto: false
+          install-pandoc: false
+      - name: Install chillR and degday (the run goes on without them)
+        continue-on-error: true
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::chillR
+            any::degday
+          dependencies: '"hard"'
+          cache-version: refs1
+          install-quarto: false
+          install-pandoc: false
+      - name: Install ChillModels (the run goes on without it)
+        continue-on-error: true
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::ChillModels
+          dependencies: '"hard"'
+          cache: false
+          install-quarto: false
+          install-pandoc: false
+      - name: Measure
+        shell: bash
+        run: |
+          mkdir -p out
+          Rscript scripts/validate.R out 2>&1 | tee out/log.txt
+      - name: Publish the results
+        if: always()
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p out
+          echo "{\"workflow\":\"validate\",\"status\":\"${{ job.status }}\",\"sha\":\"${GITHUB_SHA}\",\"ref\":\"${GITHUB_REF_NAME}\",\"run_id\":\"${GITHUB_RUN_ID}\",\"finished\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" > out/status.json
+          bash scripts/publish_branch.sh out log-validate "validate ${GITHUB_SHA::7} ${{ job.status }}"
