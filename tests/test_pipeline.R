@@ -5,7 +5,7 @@
 library(testthat)
 
 root <- Sys.getenv("CHILL_ROOT", ".")
-for (f in c("models.R", "util.R", "fetch.R", "hourly.R", "seasons.R", "pipeline.R")) source(file.path(root, "R", f))
+for (f in c("models.R", "util.R", "fetch.R", "hourly.R", "seasons.R", "pipeline.R", "history.R", "update.R")) source(file.path(root, "R", f))
 source(file.path(root, "tests", "helper_reference.R"))
 
 test_that("days run midnight to midnight Eastern Standard Time", {
@@ -212,4 +212,26 @@ test_that("chill estimated from daily highs and lows is close to the hourly trut
   expect_equal(nrow(est), nrow(truth))
   rel <- abs(tail(est$cp, 1) - tail(truth$cp, 1)) / tail(truth$cp, 1)
   expect_lt(rel, 0.25)                               # same order of magnitude; the real test uses station data
+})
+
+test_that("the comparison with official daily values moves a morning reading's high back a day", {
+  days <- as.Date("2026-12-01") + 0:9
+  ours <- data.frame(date = days, tmax_c = f_to_c(40 + 0:9), tmin_c = f_to_c(20 + 0:9), complete = TRUE)
+  st <- data.frame(id = c("a", "b", "c"), kind = "hourly", acis_sid = c("A", "B", NA), stringsAsFactors = FALSE)
+  res <- list(a = list(p = list(daily = ours)), b = list(p = list(daily = ours)), c = list(p = list(daily = ours)))
+  fake <- function(sid, from, to) {
+    d <- seq(as.Date(from), as.Date(to), by = "day")
+    k <- as.integer(d - days[1])
+    if (sid == "A") data.frame(date = d, tmax_f = 40 + k, tmin_f = 20 + k, obs_hour_max = 24, obs_hour_min = 24)
+    else data.frame(date = d, tmax_f = 40 + k - 1, tmin_f = 20 + k, obs_hour_max = 7, obs_hour_min = 7)   # the high arrives a day late
+  }
+  sm <- source_match(st, res, as.Date("2026-12-10"), days = 30, fetch = fake)
+  expect_equal(sm$id, c("a", "b"))
+  expect_equal(sm$n, c(10L, 10L))
+  expect_equal(sm$obs_hour, c(24, 7))
+  expect_equal(sm$tmax_bias, c(0, 0))
+  expect_equal(sm$worst, c(0, 0))
+  # without the shift the morning record would look one degree off every day
+  late <- function(sid, from, to) { x <- fake("B", from, to); x$obs_hour_max <- x$obs_hour_min <- NA; x }
+  expect_equal(source_match(st[2, ], res, as.Date("2026-12-10"), fetch = late)$tmax_bias, 1)
 })

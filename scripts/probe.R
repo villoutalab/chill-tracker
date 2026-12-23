@@ -154,11 +154,13 @@ for (sid in st$source_id[st$network == "COOP"]) {
     TRUE })
 }
 section("RCC-ACIS: official daily values for the hourly stations (cross-check source)")
-for (sid in c(st$acis_sid[st$kind == "hourly" & !is.na(st$acis_sid)], "3053%2019")) {
+for (sid in st$acis_sid[st$kind == "hourly" & !is.na(st$acis_sid)]) {
   r <- attempt(paste("ACIS", sid), {
-    txt <- http_get(paste0(ACIS_URL, "/StnData?sid=", sid, "&sdate=", today - 6, "&edate=", today - 1, "&elems=maxt,mint&meta=name,sids"))
-    js <- jsonlite::fromJSON(txt, simplifyVector = FALSE)
-    cat(sprintf("  %-12s %-32s %s\n", sid, js$meta$name, paste(vapply(js$data, function(r) paste0(r[[2]], "/", r[[3]]), ""), collapse = "  ")))
+    d <- fetch_acis_daily(sid, today - 6, today - 1)
+    oh <- c(d$obs_hour_max, d$obs_hour_min)
+    cat(sprintf("  %-12s %-34s read at hour %-9s %s\n", sid, substr(attr(d, "meta")$name, 1, 34), paste(sort(unique(oh)), collapse = ","),
+                paste0(ifelse(is.na(d$tmax_f), "M", d$tmax_f), "/", ifelse(is.na(d$tmin_f), "M", d$tmin_f), collapse = "  ")))
+    cat("               other names of this record: ", paste(unlist(attr(d, "meta")$sids), collapse = "; "), "\n", sep = "")
     TRUE })
 }
 

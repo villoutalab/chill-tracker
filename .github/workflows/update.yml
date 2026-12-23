@@ -1,0 +1,97 @@
+# The daily update: download, check, compute, test, and publish only if every
+# check passes. Results go to the branch "site" (replaced each time, so the
+# repository does not grow); a one-line record of each run goes to runs.csv.
+# The schedule only runs from the repository's main branch.
+name: update
+
+on:
+  schedule:
+    - cron: '17 10 * * *'   # 05:17 Eastern Standard Time: yesterday is complete at the hourly stations
+    - cron: '17 17 * * *'   # 12:17: second run, picks up the morning reports of the daily stations
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - '.github/workflows/update.yml'
+      - 'scripts/run_update.R'
+      - 'R/**'
+      - 'stations.csv'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - name: Install what the tracker itself needs
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::jsonlite
+            any::curl
+            any::testthat
+          dependencies: '"hard"'
+          install-quarto: false
+          install-pandoc: false
+      - name: Install the reference packages (the run goes on without them)
+        id: refs
+        continue-on-error: true
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::chillR
+            any::degday
+          dependencies: '"hard"'
+          cache-version: refs1
+          install-quarto: false
+          install-pandoc: false
+      - name: Tests
+        shell: bash
+        run: |
+          mkdir -p log
+          Rscript tests/run_tests.R 2>&1 | tee log/tests.txt
+      - name: Update
+        id: update
+        shell: bash
+        run: |
+          rm -rf site && mkdir -p site
+          Rscript scripts/run_update.R site history 2>&1 | tee log/update.txt
+      - name: Publish the results
+        if: success()
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          through="$(Rscript -e 'cat(jsonlite::fromJSON("site/data/status.json")$data_through)')"
+          bash scripts/publish_branch.sh site site "data through ${through} (code ${GITHUB_SHA::7})"
+      - name: Record the run
+        if: always()
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p log
+          through="$(Rscript -e 'x <- tryCatch(jsonlite::fromJSON("site/data/status.json"), error = function(e) NULL); cat(if (is.null(x)) "" else x$data_through)' 2>/dev/null || true)"
+          fresh="$(Rscript -e 'x <- tryCatch(jsonlite::fromJSON("site/data/status.json"), error = function(e) NULL); cat(if (is.null(x)) "" else paste0(x$fresh_hourly_stations, "/", x$hourly_stations))' 2>/dev/null || true)"
+          echo "{\"workflow\":\"update\",\"status\":\"${{ job.status }}\",\"update_step\":\"${{ steps.update.outcome }}\",\"refs_step\":\"${{ steps.refs.outcome }}\",\"sha\":\"${GITHUB_SHA}\",\"ref\":\"${GITHUB_REF_NAME}\",\"run_id\":\"${GITHUB_RUN_ID}\",\"event\":\"${GITHUB_EVENT_NAME}\",\"data_through\":\"${through}\",\"finished\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" > log/status.json
+          if [ -f site/data/status.json ]; then cp site/data/status.json log/checks.json; fi
+          if [ -f site/data/stations.json ]; then cp site/data/stations.json log/stations.json; fi
+          bash scripts/publish_branch.sh log log-update "update ${GITHUB_SHA::7} ${{ job.status }}"
+          # one line per run on the code branch: an audit trail, and the activity that keeps the schedule alive
+          git config user.name "chill-tracker bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f runs.csv ] || echo "finished_utc,event,code,result,data_through,hourly_stations_fresh" > runs.csv
+          echo "$(date -u +%Y-%m-%dT%H:%M:%SZ),${GITHUB_EVENT_NAME},${GITHUB_SHA::7},${{ steps.update.outcome }},${through},${fresh}" >> runs.csv
+          git add runs.csv
+          git commit -q -m "Run record: ${{ steps.update.outcome }}, data through ${through:-none}" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && break || sleep 5; done

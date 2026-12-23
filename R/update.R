@@ -93,23 +93,32 @@ engine_check <- function(hourly_list, tol = 1e-6) {
 # Our daily highs and lows against the official daily values in RCC-ACIS for
 # the same station and days. A wrong station, wrong units or a slipped clock
 # shows up here as a large or one-sided difference.
-source_match <- function(st, res, last_day, days = 30, fetch = function(sid, a, b) {
-  txt <- http_get(paste0(ACIS_URL, "/StnData?sid=", sid, "&sdate=", a, "&edate=", b, "&elems=maxt,mint"))
-  parse_acis_daily(txt) }) {
+# Some official records are read once a day in the morning (Kingston's is):
+# the high written down that morning was reached the afternoon before, so it is
+# compared with our previous day. `obs_hour` in the result says which case it was.
+source_match <- function(st, res, last_day, days = 30, fetch = fetch_acis_daily) {
   rows <- list()
+  last_day <- as.Date(last_day)
   for (i in which(st$kind == "hourly" & !is.na(st$acis_sid))) {
     id <- st$id[i]
+    row <- data.frame(id = id, n = 0L, obs_hour = NA_real_, tmax_bias = NA_real_, tmax_mad = NA_real_,
+                      tmin_bias = NA_real_, tmin_mad = NA_real_, worst = NA_real_, stringsAsFactors = FALSE)
     ours <- res[[id]]$p$daily
-    ours <- ours[ours$complete & ours$date > as.Date(last_day) - days & ours$date <= as.Date(last_day), ]
-    off <- tryCatch(fetch(st$acis_sid[i], as.Date(last_day) - days, as.Date(last_day)), error = function(e) NULL)
-    if (is.null(off) || nrow(ours) == 0) { rows[[id]] <- data.frame(id = id, n = 0L, tmax_bias = NA, tmax_mad = NA, tmin_bias = NA, tmin_mad = NA, worst = NA); next }
-    m <- merge(ours, off, by = "date")
-    m <- m[!is.na(m$tmax_f) & !is.na(m$tmin_f), ]
-    dx <- c_to_f(m$tmax_c) - m$tmax_f; dn <- c_to_f(m$tmin_c) - m$tmin_f
-    rows[[id]] <- data.frame(id = id, n = nrow(m),
-                             tmax_bias = round(mean(dx), 2), tmax_mad = round(stats::median(abs(dx)), 2),
-                             tmin_bias = round(mean(dn), 2), tmin_mad = round(stats::median(abs(dn)), 2),
-                             worst = if (nrow(m)) round(max(abs(c(dx, dn))), 1) else NA)
+    ours <- ours[ours$complete & ours$date > last_day - days & ours$date <= last_day, ]
+    off <- tryCatch(fetch(st$acis_sid[i], last_day - days, last_day + 1), error = function(e) NULL)
+    if (!is.null(off) && nrow(off) > 0 && nrow(ours) > 0) {
+      oh <- c(off$obs_hour_max, off$obs_hour_min); oh <- oh[!is.na(oh) & oh >= 0 & oh <= 24]
+      if (length(oh)) row$obs_hour <- as.numeric(names(sort(table(oh), decreasing = TRUE))[1])
+      morning <- !is.na(row$obs_hour) && row$obs_hour <= 12
+      dx <- c_to_f(ours$tmax_c) - off$tmax_f[match(ours$date + if (morning) 1 else 0, off$date)]
+      dn <- c_to_f(ours$tmin_c) - off$tmin_f[match(ours$date, off$date)]
+      dx <- dx[!is.na(dx)]; dn <- dn[!is.na(dn)]
+      row$n <- length(dx)
+      if (length(dx)) { row$tmax_bias <- round(mean(dx), 2); row$tmax_mad <- round(stats::median(abs(dx)), 2) }
+      if (length(dn)) { row$tmin_bias <- round(mean(dn), 2); row$tmin_mad <- round(stats::median(abs(dn)), 2) }
+      if (length(dx) + length(dn)) row$worst <- round(max(abs(c(dx, dn))), 1)
+    }
+    rows[[id]] <- row
   }
   do.call(rbind, rows)
 }

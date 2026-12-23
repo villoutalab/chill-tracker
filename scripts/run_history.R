@@ -12,6 +12,7 @@ args <- commandArgs(trailingOnly = TRUE)
 history_dir <- if (length(args) >= 1) args[1] else "history"
 for (f in c("models.R", "util.R", "fetch.R", "hourly.R", "seasons.R", "pipeline.R", "history.R", "update.R"))
   source(file.path("R", f))
+options(chill.iem_pause = 30)      # one airport request per block year, then a pause
 mock <- nzchar(Sys.getenv("CHILL_MOCK"))
 if (mock) source(file.path("tests", "mock_sources.R"))
 

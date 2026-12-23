@@ -2,7 +2,7 @@ id,map_name,station_name,state,kind,network,source_id,backup_source_id,acis_sid,
 kingston,Kingston (URI),"Kingston 1 W, with Kingston 1 NW as backup",RI,hourly,USCRN,RI_Kingston_1_W,RI_Kingston_1_NW,USW00054797,41.4782,-71.5417,quonset;westerly;providence;narragansett,ready
 providence,Providence,T.F. Green Airport,RI,hourly,ASOS,PVD,,KPVD,41.72252,-71.43248,quonset;smithfield;taunton;kingston,ready
 westerly,Westerly,Westerly State Airport,RI,hourly,ASOS,WST,,KWST,41.35092,-71.80555,narragansett;groton;kingston;blockisland,ready
-narragansett,Charlestown area,Narragansett Tribal SCAN site,RI,hourly,SCAN,3053:RI:CSCAN,,,41.36508,-71.7813,westerly;kingston;groton;quonset,ready
+narragansett,Charlestown area,Narragansett Tribal SCAN site,RI,hourly,SCAN,3053:RI:CSCAN,,3053 19,41.36508,-71.7813,westerly;kingston;groton;quonset,ready
 blockisland,Block Island,Block Island State Airport,RI,hourly,ASOS,BID,,KBID,41.16806,-71.57778,westerly;newport;groton;kingston,ready
 smithfield,Smithfield,North Central State Airport,RI,hourly,ASOS,SFZ,,KSFZ,41.92056,-71.49111,providence;worcester;taunton;windham,check
 newport,Newport,Newport State Airport,RI,hourly,ASOS,UUU,,KUUU,41.52991,-71.28331,quonset;newbedford;providence;kingston,check
