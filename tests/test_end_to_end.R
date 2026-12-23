@@ -48,6 +48,12 @@ test_that("history build and daily update work end to end on synthetic weather",
   expect_true(all(unlist(ch$this$utah_neg) >= 0))
   expect_true(all(unlist(ch$this$ch45) >= unlist(ch$this$ch)))
   expect_equal(ch$last$season, "2025-26")
+  # last season comes whole, on the season calendar, and agrees with that season's stored total
+  expect_equal(length(ch$keys), 243)
+  last_cp <- unlist(lapply(ch$last$cp, function(x) if (is.null(x)) NA else x))
+  expect_equal(length(last_cp), 243)
+  expect_equal(last_cp[243], ch$past[[length(ch$past)]]$total$cp)
+  expect_equal(last_cp[match("12-22", unlist(ch$keys))], ch$past[[length(ch$past)]]$todate$cp)
   expect_equal(ch$normal$seasons, 12)
   expect_equal(length(ch$normal$keys), 243)
   p10 <- unlist(lapply(ch$normal$cp$p10, function(x) if (is.null(x)) NA else x))

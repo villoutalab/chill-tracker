@@ -17,6 +17,7 @@ on:
       - 'scripts/run_update.R'
       - 'R/**'
       - 'stations.csv'
+      - 'web/**'
   workflow_dispatch:
 
 permissions:
@@ -70,6 +71,8 @@ jobs:
           # the last published files, kept for stations whose source cannot be reached today
           if git fetch -q origin site 2>/dev/null; then git archive FETCH_HEAD | tar -x -C previous; fi
           Rscript scripts/run_update.R site history previous 2>&1 | tee log/update.txt
+          # the tracker page itself (web/) is published next to the data it reads
+          if [ -d web ]; then cp -r web/. site/; fi
       - name: Publish the results
         if: success()
         shell: bash

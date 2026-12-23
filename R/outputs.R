@@ -48,7 +48,8 @@ season_block <- function(id, family, label, in_progress, cur, store) {
     if (!(m %in% names(tot))) next
     this[[m]] <- num(tot[[m]], dg)
     mat <- season_matrix(store, id, family, m, prev$season)
-    if (length(last_label) && last_label %in% colnames(mat)) last[[m]] <- num(mat[match(md_key(dates), keys), last_label], dg)
+    # the whole of last season, on the season calendar in `keys`, so the page can draw how it went on from here
+    if (length(last_label) && last_label %in% colnames(mat)) last[[m]] <- num(mat[, last_label], dg)
     um <- mat[, colnames(mat) %in% prev_usable$season, drop = FALSE]
     nm <- normals_from(um)
     if (!all(is.na(nm$p50))) {
@@ -68,6 +69,7 @@ season_block <- function(id, family, label, in_progress, cur, store) {
     first_day = as.character(min(dates)), last_day = as.character(max(dates)),
     estimated = isTRUE(cur$estimated), pct_filled = cur$pct_filled, note = cur$note, basis = cur$kind_note,
     dates = as.character(dates), this = this,
+    keys = keys,                                          # the season calendar (month-day), which `last` and `normal` follow
     last = if (length(last)) c(list(season = last_label), last) else NULL,
     normal = if (length(normal)) c(list(seasons = nrow(prev_usable), first = min(prev_usable$season), last = max(prev_usable$season), keys = keys), normal) else NULL,
     vs_normal_days = if (length(vs)) vs else NULL,
