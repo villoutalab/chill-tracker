@@ -7,8 +7,9 @@
 # "site" directly is not used: GitHub's documentation says that pushes made by
 # a job do not refresh a branch-based Pages site.
 #
-# The address is switched on once, by hand: Settings > Pages > Source: GitHub
-# Actions. Until then this job reports that the address is off and does nothing.
+# The address was switched on by hand on 2026-12-24: Settings > Pages > Source:
+# GitHub Actions. If Pages is ever switched off, or its source changed, this job
+# reports that and publishes nothing.
 name: page
 
 on:
