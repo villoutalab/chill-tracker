@@ -363,7 +363,9 @@ function headlineTwoYears(block, m, fam, a, b) {
   var A = fam === 'chill' ? 'Winter ' + a : 'The ' + a + ' season', B = fam === 'chill' ? 'winter ' + b : 'the ' + b + ' season';
   if (ta == null) return A;
   if (tb == null) return A + ' ended with ' + fmt(ta, m.dec) + ' ' + m.unit;
-  var diff = +(ta - tb).toFixed(m.dec);
+  // the difference is taken between the two totals as the legend prints them, so that a reader who subtracts them gets the same number
+  var shown = function (v) { var n = parseFloat(fmt(v, m.dec).replace(/,/g, '')); return isNaN(n) ? v : n; };
+  var diff = +(shown(ta) - shown(tb)).toFixed(m.dec);
   if (diff === 0) return A + ' and ' + B + ' ended level, at ' + fmt(ta, m.dec) + ' ' + m.unit;
   return A + ' ended with ' + fmt(Math.abs(diff), m.dec) + ' ' + (diff > 0 ? 'more' : 'fewer') + ' ' + m.unit + ' than ' + B;
 }

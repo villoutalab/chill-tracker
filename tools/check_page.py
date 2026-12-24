@@ -140,10 +140,16 @@ def two_years(page, tag, station, model, a_index, b_index, share):
             want = curve[doc["keys"].index("%02d-%02d" % (MONTHS[m.group(1)], int(m.group(2))))]
             if abs(float(m.group(3).replace(",", "")) - want) > (0.051 if "." in m.group(3) else 0.51):
                 problems.append(f"[{tag}] read-out says {m.group(3)} for {name(y)}, the file {want}")
-    diff = round(tot[a] - tot[b], dec)
-    word = "level" if diff == 0 else ("more" if diff > 0 else "fewer")
-    if word not in d["headline"] or (diff != 0 and "{:,.{}f}".format(abs(diff), dec) not in d["headline"]):
-        problems.append(f"[{tag}] headline does not give the difference {diff}: {d['headline']}")
+    # the headline's difference must be the one between the two totals as the legend prints them
+    seen = [re.search(re.escape(name(y)[0].upper() + name(y)[1:]) + r": ([\d,.]+\d)", d["keys"]) for y in (a, b)]
+    if not all(seen):
+        problems.append(f"[{tag}] could not read both totals in the legend: {d['keys']}")
+    else:
+        va, vb = (float(x.group(1).replace(",", "")) for x in seen)
+        diff = round(va - vb, dec)
+        word = "level" if diff == 0 else ("more" if diff > 0 else "fewer")
+        if word not in d["headline"] or (diff != 0 and (" {:,.{}f} ".format(abs(diff), dec)) not in d["headline"]):
+            problems.append(f"[{tag}] headline does not give the difference {diff} of the printed totals {va} and {vb}: {d['headline']}")
     if "this " in ro or page.locator("#chart-box svg [stroke='#BF2F6A'], #chart-box svg [fill='#BF2F6A']").count() != 0:
         problems.append(f"[{tag}] the season in progress still shows in a two-year view")
     if page.locator("#chart-box svg path[stroke='#184453']").count() != 1 or page.locator("#chart-box svg path[stroke-dasharray='5 5']").count() != 1:
