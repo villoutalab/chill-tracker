@@ -43,6 +43,7 @@ def panel(page):
     return {
         "name": page.inner_text("#st-name"), "sub": page.inner_text("#st-sub"),
         "tiles": [t.replace("\n", " | ") for t in page.locator("#tiles .tile").all_inner_texts()],
+        "tags": page.eval_on_selector_all("#tiles .tile", "els => els.map(t => (t.querySelector('em') || {}).textContent || '')"),
         "model": page.eval_on_selector("#model", "e => e.options[e.selectedIndex].text"),
         "models": page.eval_on_selector("#model", "e => e.options.length"),
         "headline": page.inner_text("#headline"),
@@ -157,6 +158,19 @@ def two_years(page, tag, station, model, a_index, b_index, share):
     return a, b
 
 
+def tile_tags(tag, d, fam, in_progress, season):
+    """Every big number says whose it is: the station's current season, or a normal one."""
+    now = ("This winter" if fam == "chill" else "This season") if in_progress else (("Winter " + season) if fam == "chill" else (season + " season"))
+    normal = "Normal winter" if fam == "chill" else "Normal season"
+    if not d["tags"] or any(t not in (now, normal) for t in d["tags"]) or d["tags"][0] != now:
+        problems.append(f"[{tag}] the big numbers are not labelled {now!r} / {normal!r}: {d['tags']}")
+
+
+def season_of(station, fam):
+    b = json.load(open(os.path.join(site, "data", "station", station + ".json")))[fam]
+    return bool(b["in_progress"]), b["season"]
+
+
 def show(tag, d):
     print(f"--- {tag}")
     for k, v in d.items():
@@ -171,7 +185,8 @@ with sync_playwright() as pw:
     ctx = browser.new_context(viewport={"width": 1280, "height": 900}, device_scale_factor=1)
     page = ctx.new_page(); watch(page, "computer")
     page.goto(base + "index.html")
-    show("Kingston, winter chill, this season", panel(page))
+    d = panel(page); show("Kingston, winter chill, this season", d)
+    tile_tags("computer, Kingston, winter chill", d, "chill", *season_of("kingston", "chill"))
     print("   stations on the map:", page.locator("#map-dots button").count(), "| in the list:", page.eval_on_selector("#station", "e => e.options.length"), "|", page.inner_text("#count-line"), "|", page.inner_text("#hero-eyebrow"))
     page.screenshot(path=f"{shots}/1-computer-top.png", clip={"x": 0, "y": 0, "width": 1280, "height": 1250})
 
@@ -191,6 +206,7 @@ with sync_playwright() as pw:
         # two past winters against each other, then the plain view again
         two_years(page, "computer, a past winter against the last one", "kingston", "cp", 18, 0, 0.55)
         two_years(page, "computer", "kingston", "cp", 18, 11, 0.55)
+        tile_tags("computer, two past winters on the chart", panel(page), "chill", *season_of("kingston", "chill"))
         page.locator(".card.read").screenshot(path=f"{shots}/2c-computer-two-years.png")
         page.select_option("#station", "narragansett"); d = panel(page)
         print("   two years, then the USDA site: Season:", page.eval_on_selector("#show", "e => e.options[e.selectedIndex].textContent"), "| Compare with:", page.eval_on_selector("#yr", "e => e.options[e.selectedIndex].textContent"), "| legend:", d["keys"])
@@ -212,7 +228,8 @@ with sync_playwright() as pw:
     print("   note:", page.inner_text("#view-note"))
     page.select_option("#model", "cp")
 
-    page.click("#tab-heat"); show("Kingston, heat, 2026 season", panel(page))
+    page.click("#tab-heat"); d = panel(page); show("Kingston, heat, 2026 season", d)
+    tile_tags("computer, Kingston, heat", d, "heat", *season_of("kingston", "heat"))
     page.locator(".card.read").screenshot(path=f"{shots}/4-computer-heat.png")
     if other_year(page, "computer, heat", "kingston", "gdd50", 5, 0.7):
         two_years(page, "computer, heat", "kingston", "gdd50", 17, 4, 0.7)
@@ -223,7 +240,8 @@ with sync_playwright() as pw:
     page.select_option("#model", "gdd50")
 
     page.click("#tab-chill")
-    page.select_option("#station", "nfoster"); show("North Foster (daily), winter chill", panel(page))
+    page.select_option("#station", "nfoster"); d = panel(page); show("North Foster (daily), winter chill", d)
+    tile_tags("computer, North Foster, winter chill", d, "chill", *season_of("nfoster", "chill"))
     page.click("#all-btn"); page.wait_for_timeout(150)
     print("   all models table:", page.inner_text("#all-box").replace("\n", " | ")[:600])
     page.locator(".card.read").screenshot(path=f"{shots}/5-computer-daily-station.png")

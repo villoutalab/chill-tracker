@@ -403,7 +403,16 @@ function headlineCompare(a, b, m, fam, A, B) {
   return A + ' ended ' + (fam === 'chill' ? 'the winter ' : a.season + ' ') + amount + (d > 0 ? ' ahead of ' : ' behind ') + B;
 }
 
-function tile(big, label, small) { return '<div class="tile"><b>' + big + '</b><span>' + label + '</span><small>' + small + '</small></div>'; }
+// tag: a small label over the number saying whose number it is (this winter, or a normal winter)
+function tile(big, label, small, tag, ref) {
+  return '<div class="tile' + (ref ? ' ref' : '') + '">' + (tag ? '<em>' + tag + '</em>' : '') + '<b>' + big + '</b><span>' + label + '</span><small>' + small + '</small></div>';
+}
+// The big numbers always belong to the station's current season, whatever the chart below is drawing
+// (the year menus can put two past seasons there), so each one says so.
+function nowTag(block, fam) {
+  if (block.in_progress) return fam === 'chill' ? 'This winter' : 'This season';
+  return fam === 'chill' ? 'Winter ' + esc(block.season) : esc(block.season) + ' season';
+}
 function sinceText(block, fam) {
   if (block.in_progress) return 'since ' + fmtDay(block.first_day);
   return fmtDay(block.first_day) + ' to ' + fmtDay(block.last_day, true);
@@ -413,16 +422,17 @@ function tiles(st, block, fam) {
   var normalTile = function (m) {
     var nm = normalOf(block, m.key);
     if (!nm || nm.p50[li] == null || lateStart(block, fam)) return '';
-    return tile(fmt(nm.p50[li], m.dec), 'Normal for the same ' + (block.in_progress ? 'date' : 'dates'), 'middle of the last ' + nmSeasons + ' ' + w + 's');
+    return tile(fmt(nm.p50[li], m.dec), 'For the same ' + (block.in_progress ? 'date' : 'dates'), 'middle of the last ' + nmSeasons + ' ' + w + 's', 'Normal ' + w, true);
   };
+  var tag = nowTag(block, fam);
   if (fam === 'chill') {
     if (st.kind === 'daily') {
-      out = tile(fmt(latest(block, 'cp'), 1), 'Chill portions, Dynamic model', 'estimate \u00B7 ' + sinceText(block, fam)) + normalTile(CHILL.cp);
+      out = tile(fmt(latest(block, 'cp'), 1), 'Chill portions, Dynamic model', 'estimate \u00B7 ' + sinceText(block, fam), tag) + normalTile(CHILL.cp);
     } else {
-      out = tile(fmt(latest(block, 'ch'), 0), 'Chill hours, 32 to 45\u00A0\u00B0F', sinceText(block, fam)) + tile(fmt(latest(block, 'cp'), 1), 'Chill portions, Dynamic model', sinceText(block, fam));
+      out = tile(fmt(latest(block, 'ch'), 0), 'Chill hours, 32 to 45\u00A0\u00B0F', sinceText(block, fam), tag) + tile(fmt(latest(block, 'cp'), 1), 'Chill portions, Dynamic model', sinceText(block, fam), tag);
     }
   } else {
-    out = tile(fmt(latest(block, 'gdd50'), 0), 'Growing degree days, base 50\u00A0\u00B0F, sine method', sinceText(block, fam)) + normalTile(HEAT.gdd50);
+    out = tile(fmt(latest(block, 'gdd50'), 0), 'Growing degree days, base 50\u00A0\u00B0F, sine method', sinceText(block, fam), tag) + normalTile(HEAT.gdd50);
   }
   return out;
 }
