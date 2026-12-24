@@ -54,6 +54,28 @@ test_that("history build and daily update work end to end on synthetic weather",
   expect_equal(length(last_cp), 243)
   expect_equal(last_cp[243], ch$past[[length(ch$past)]]$total$cp)
   expect_equal(last_cp[match("12-22", unlist(ch$keys))], ch$past[[length(ch$past)]]$todate$cp)
+  # every past season is published day by day, one file per model, and agrees with the station file
+  nulls_to_na <- function(x) unlist(lapply(x, function(v) if (is.null(v)) NA else v))
+  sc <- jsonlite::fromJSON(file.path(tmp, "site", "data", "seasons", "kingston", "cp.json"), simplifyVector = FALSE)
+  expect_equal(sc$family, "chill"); expect_equal(sc$model, "cp")
+  expect_identical(unlist(sc$keys), unlist(ch$keys))
+  expect_identical(vapply(sc$seasons, function(x) x$season, ""), vapply(ch$past, function(x) x$season, ""))
+  expect_identical(vapply(sc$seasons, function(x) x$usable, TRUE), vapply(ch$past, function(x) x$usable, TRUE))
+  for (i in seq_along(sc$seasons)) {
+    v <- nulls_to_na(sc$seasons[[i]]$values)
+    expect_equal(length(v), 243)
+    expect_equal(utils::tail(v[!is.na(v)], 1), ch$past[[i]]$total$cp, info = sc$seasons[[i]]$season)
+    expect_equal(v[match("12-22", unlist(sc$keys))], ch$past[[i]]$todate$cp, info = sc$seasons[[i]]$season)
+  }
+  expect_equal(nulls_to_na(sc$seasons[[length(sc$seasons)]]$values), last_cp)      # the newest one is `last`
+  hc <- jsonlite::fromJSON(file.path(tmp, "site", "data", "seasons", "kingston", "gdd50.json"), simplifyVector = FALSE)
+  expect_equal(hc$family, "heat"); expect_equal(length(hc$keys), 305)
+  expect_equal(vapply(hc$seasons, function(x) x$season, ""), vapply(d$heat$past, function(x) x$season, ""))
+  h1 <- nulls_to_na(hc$seasons[[1]]$values)
+  expect_equal(utils::tail(h1[!is.na(h1)], 1), d$heat$past[[1]]$total$gdd50)
+  expect_true(all(diff(h1[!is.na(h1)]) >= 0))                                     # a running total
+  expect_setequal(sub("\\.json$", "", list.files(file.path(tmp, "site", "data", "seasons", "kingston"))),
+                  c(names(ch$this), setdiff(names(d$heat$this), c("tmax_f", "tmin_f"))))
   expect_equal(ch$normal$seasons, 12)
   expect_equal(length(ch$normal$keys), 243)
   p10 <- unlist(lapply(ch$normal$cp$p10, function(x) if (is.null(x)) NA else x))
@@ -102,6 +124,10 @@ test_that("history build and daily update work end to end on synthetic weather",
     expect_identical(after[names(after) != "status"], before[names(before) != "status"])
   }
   expect_true(file.exists(file.path(tmp, "site2", "data", "csv", "narragansett_hourly.csv")))
+  # the past seasons need only the history, so a station whose source is down still gets them
+  expect_true(file.exists(file.path(tmp, "site2", "data", "seasons", "narragansett", "cp.json")))
+  expect_identical(readLines(file.path(tmp, "site2", "data", "seasons", "kingston", "cp.json")),
+                   readLines(file.path(tmp, "site", "data", "seasons", "kingston", "cp.json")))
   k2 <- jsonlite::fromJSON(file.path(tmp, "site2", "data", "station", "kingston.json"), simplifyVector = FALSE)
   expect_equal(k2$data_through, "2026-12-23")                  # the others moved on
   st2 <- jsonlite::fromJSON(file.path(tmp, "site2", "data", "status.json"), simplifyVector = FALSE)

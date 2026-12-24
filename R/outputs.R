@@ -81,6 +81,28 @@ season_block <- function(id, family, label, in_progress, cur, store) {
   out
 }
 
+# Every finished season on file, day by day, for the page's "Compare with" menu: one small file per
+# model, which the page fetches only when a reader asks for another year. Each season lies on the
+# season calendar (`keys`), like `last` in the station file. Needs only the history, so it is written
+# for every station, also on a day when the station's source cannot be reached.
+season_curves <- function(id, family, label, store) {
+  models <- if (family == "chill") CHILL_MODELS else HEAT_MODELS
+  keys <- season_keys(family)
+  prev <- seasons_before(store, id, family, label)
+  prev <- prev[prev$days > 0, ]
+  out <- list()
+  if (nrow(prev) == 0) return(out)
+  for (m in models) {
+    mat <- season_matrix(store, id, family, m, prev$season)
+    if (ncol(mat) == 0 || all(is.na(mat))) next
+    dg <- model_digits(m)
+    out[[m]] <- list(schema = 1, id = id, family = family, model = m, keys = keys,
+                     seasons = lapply(seq_len(nrow(prev)), function(i)
+                       list(season = prev$season[i], usable = isTRUE(prev$usable[i]), values = num(mat[, prev$season[i]], dg))))
+  }
+  out
+}
+
 # Traffic light for a station.
 station_status <- function(st_row, data_through, last_day, blocks) {
   if (is.na(data_through)) return(list(level = "grey", text = "No data received"))

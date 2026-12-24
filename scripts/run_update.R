@@ -66,6 +66,11 @@ keep_previous <- function(id) {
 index <- list(); engine_input <- list(); problems <- character(0); warnings <- character(0); kept <- character(0)
 for (i in seq_len(nrow(st))) {
   id <- st$id[i]; r <- cs$res[[id]]
+  # every past season day by day, one small file per model, for the page's "Compare with" menu
+  for (fam in c("chill", "heat")) {
+    for (cv in season_curves(id, fam, if (fam == "chill") chill_label else heat_label, store))
+      write_json(cv, file.path(out_dir, "data", "seasons", id, paste0(cv$model, ".json")))
+  }
   if (id %in% cs$failed) {
     entry <- keep_previous(id)
     if (!is.null(entry)) {
