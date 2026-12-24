@@ -1,0 +1,112 @@
+# The public page. After every successful update from the main branch, the
+# published files (the branch "site": the tracker page and its data) are put on
+# the tracker's public address with GitHub Pages, and the job then reads the
+# address back to confirm that it serves this update.
+#
+# This is GitHub's documented way to publish from a job. Serving the branch
+# "site" directly is not used: GitHub's documentation says that pushes made by
+# a job do not refresh a branch-based Pages site.
+#
+# The address is switched on once, by hand: Settings > Pages > Source: GitHub
+# Actions. Until then this job reports that the address is off and does nothing.
+name: page
+
+on:
+  workflow_run:
+    workflows: [update]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - '.github/workflows/page.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: page
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: is the address on
+    # after an update, only when it succeeded: a failed update leaves "site" as it was
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      on: ${{ steps.ask.outputs.on }}
+    steps:
+      - name: Ask GitHub whether Pages is on, with GitHub Actions as its source
+        id: ask
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          out="$(gh api "repos/${GITHUB_REPOSITORY}/pages" 2>&1)" && ok=1 || ok=0
+          if [ "${ok}" = 1 ]; then
+            kind="$(printf '%s' "${out}" | jq -r '.build_type // ""')"
+            if [ "${kind}" = "workflow" ]; then
+              echo "on=true" >> "${GITHUB_OUTPUT}"
+              echo "The public address is on: $(printf '%s' "${out}" | jq -r '.html_url // ""')"
+            else
+              echo "on=false" >> "${GITHUB_OUTPUT}"
+              echo "::warning::GitHub Pages is on, but its source is '${kind}', not GitHub Actions. Set Settings > Pages > Source to GitHub Actions. Nothing was published."
+            fi
+          elif printf '%s' "${out}" | grep -q 'HTTP 404'; then
+            echo "on=false" >> "${GITHUB_OUTPUT}"
+            echo "::notice::The public address is not switched on yet (Settings > Pages > Source: GitHub Actions). Nothing was published."
+          else
+            echo "::error::Could not ask GitHub whether the public address is on: ${out}"
+            exit 1
+          fi
+
+  deploy:
+    name: publish
+    needs: check
+    # only from the main branch: a working branch never publishes
+    if: needs.check.outputs.on == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Fetch the published files (branch "site")
+        uses: actions/checkout@v7
+        with:
+          ref: site
+      - name: Hand them to GitHub Pages
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: '.'
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Read the public address back
+        shell: bash
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          want="$(jq -r '.updated' data/stations.json)"
+          base="${PAGE_URL%/}/"
+          got=""
+          for i in $(seq 1 18); do
+            got="$(curl -fsS --max-time 20 "${base}data/stations.json?t=$(date +%s)" | jq -r '.updated' 2>/dev/null || true)"
+            if [ "${got}" = "${want}" ]; then
+              echo "${base} serves the update of ${want} ($(git log -1 --format='%h %s'))."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::${base} does not serve the update of ${want}; it serves '${got}'."
+          exit 1
