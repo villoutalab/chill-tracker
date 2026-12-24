@@ -103,6 +103,54 @@ def other_year(page, tag, station, model, pick_index, share):
     return pick
 
 
+def two_years(page, tag, station, model, a_index, b_index, share):
+    """Two past seasons against each other: the Season menu sets the main line, Compare with the dashed one."""
+    import re
+    if not os.path.isdir(os.path.join(site, "data", "seasons")):
+        return
+    fam = "chill" if page.get_attribute("#tab-chill", "aria-pressed") == "true" else "heat"
+    block = json.load(open(os.path.join(site, "data", "station", station + ".json")))[fam]
+    doc = json.load(open(os.path.join(site, "data", "seasons", station, model + ".json")))
+    opts = page.eval_on_selector_all("#show option", "els => els.map(e => e.value)")
+    a = opts[a_index]
+    page.select_option("#show", a)
+    page.wait_for_function("p => document.getElementById('keys').textContent.indexOf(p) >= 0", arg=a, timeout=8000)
+    rest = page.eval_on_selector_all("#yr option", "els => els.map(e => e.value)")
+    if a in rest:
+        problems.append(f"[{tag}] {a} is offered on both sides")
+    b = rest[b_index]
+    page.select_option("#yr", b)
+    page.wait_for_function("p => document.getElementById('keys').textContent.indexOf(p) >= 0", arg=b, timeout=8000)
+    d = panel(page); ro = point(page, share)
+    print(f"   two years ({tag}): {a} against {b} | headline: {d['headline']}")
+    print(f"   legend: {d['keys']}")
+    print(f"   read-out: {ro}")
+    dec = 1 if model == "cp" else 0
+    tot = {x["season"]: x["total"][model] for x in block["past"]}
+    name = (lambda y: "winter " + y) if fam == "chill" else (lambda y: y + " season")
+    for y in (a, b):
+        want_total = "{:,.{}f}".format(tot[y], dec)
+        if (name(y)[0].upper() + name(y)[1:]) not in d["keys"] or want_total not in d["keys"]:
+            problems.append(f"[{tag}] the legend lacks {name(y)} with {want_total}: {d['keys']}")
+        m = re.match(r"(\w+) (\d+): .*" + re.escape(name(y)) + r" ([\d,.]+)", ro)
+        if not m:
+            problems.append(f"[{tag}] the read-out does not name {name(y)}: {ro}")
+        else:
+            curve = [x for x in doc["seasons"] if x["season"] == y][0]["values"]
+            want = curve[doc["keys"].index("%02d-%02d" % (MONTHS[m.group(1)], int(m.group(2))))]
+            if abs(float(m.group(3).replace(",", "")) - want) > (0.051 if "." in m.group(3) else 0.51):
+                problems.append(f"[{tag}] read-out says {m.group(3)} for {name(y)}, the file {want}")
+    diff = round(tot[a] - tot[b], dec)
+    word = "level" if diff == 0 else ("more" if diff > 0 else "fewer")
+    if word not in d["headline"] or (diff != 0 and "{:,.{}f}".format(abs(diff), dec) not in d["headline"]):
+        problems.append(f"[{tag}] headline does not give the difference {diff}: {d['headline']}")
+    if "this " in ro or page.locator("#chart-box svg [stroke='#BF2F6A'], #chart-box svg [fill='#BF2F6A']").count() != 0:
+        problems.append(f"[{tag}] the season in progress still shows in a two-year view")
+    if page.locator("#chart-box svg path[stroke='#184453']").count() != 1 or page.locator("#chart-box svg path[stroke-dasharray='5 5']").count() != 1:
+        problems.append(f"[{tag}] the two seasons are not drawn as one solid and one dashed line")
+    return a, b
+
+
 def show(tag, d):
     print(f"--- {tag}")
     for k, v in d.items():
@@ -131,10 +179,18 @@ with sync_playwright() as pw:
         page.select_option("#station", "narragansett"); d = panel(page)      # few seasons on file: back to the last one
         print("   same view at the USDA site: menu shown:", page.is_visible("#yr-row"), "| choice:", page.eval_on_selector("#yr", "e => e.value") or "last", "| legend:", d["keys"])
         page.select_option("#station", "kingston"); d = panel(page)
-        if page.eval_on_selector("#yr", "e => e.value") != "":
+        if page.eval_on_selector("#yr", "e => e.selectedIndex") != 0:
             problems.append("[computer] the year stayed picked after a station without it")
         page.select_option("#model", "ch"); other_year(page, "computer, chill hours", "kingston", "ch", 3, 0.6); page.select_option("#model", "cp")
-        page.select_option("#yr", "")
+        # two past winters against each other, then the plain view again
+        two_years(page, "computer, a past winter against the last one", "kingston", "cp", 18, 0, 0.55)
+        two_years(page, "computer", "kingston", "cp", 18, 11, 0.55)
+        page.locator(".card.read").screenshot(path=f"{shots}/2c-computer-two-years.png")
+        page.select_option("#station", "narragansett"); d = panel(page)
+        print("   two years, then the USDA site: Season:", page.eval_on_selector("#show", "e => e.options[e.selectedIndex].textContent"), "| Compare with:", page.eval_on_selector("#yr", "e => e.options[e.selectedIndex].textContent"), "| legend:", d["keys"])
+        page.select_option("#station", "kingston"); d = panel(page)
+        if page.eval_on_selector("#show", "e => e.value") != "" or "This winter" not in d["keys"] or "Last winter" not in d["keys"]:
+            problems.append("[computer] the plain view did not come back after a station without the picked years: " + d["keys"])
 
     page.click("#view-years"); show("Kingston, past years", panel(page))
     print("   read-out:", point(page, 0.6), "| note:", page.inner_text("#view-note"))
@@ -153,7 +209,8 @@ with sync_playwright() as pw:
     page.click("#tab-heat"); show("Kingston, heat, 2026 season", panel(page))
     page.locator(".card.read").screenshot(path=f"{shots}/4-computer-heat.png")
     if other_year(page, "computer, heat", "kingston", "gdd50", 5, 0.7):
-        page.select_option("#yr", "")
+        two_years(page, "computer, heat", "kingston", "gdd50", 17, 4, 0.7)
+        page.select_option("#show", ""); panel(page)
     page.click("#view-years"); show("Kingston, heat, past years", panel(page))
     page.select_option("#station", "providence"); page.click("#view-season"); show("Providence, heat (ended above normal)", panel(page))
     page.select_option("#model", "gdh"); show("Providence, growing degree hours", panel(page))
@@ -200,6 +257,9 @@ with sync_playwright() as pw:
     if other_year(page, "phone", "kingston", "cp", 4, 0.5):
         page.evaluate("document.getElementById('view-season').scrollIntoView()"); page.wait_for_timeout(300)
         page.screenshot(path=f"{shots}/11-phone-other-year.png")
+        two_years(page, "phone", "kingston", "cp", 18, 11, 0.5)
+        page.evaluate("document.getElementById('view-season').scrollIntoView()"); page.wait_for_timeout(300)
+        page.screenshot(path=f"{shots}/12-phone-two-years.png")
         print("   sideways overflow with a year picked (px):", page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth"))
     ctx.close()
 
