@@ -120,6 +120,9 @@ select{padding:8px 10px}
 .pick{display:flex;flex-direction:column;gap:6px}
 .pick-row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 16px;font-size:14px;color:var(--ink-2)}
 .pick-row a{display:inline-block;padding:11px 0;margin:-11px 0;font-weight:500;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:.2em}
+.method{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.method b{color:var(--ink);font-weight:600}
+.method a{font-weight:500;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:.2em;white-space:nowrap}
 .note{margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:var(--paper);font-size:13.5px;line-height:1.5}
 .views{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--line)}
 .views button{min-height:44px;margin-bottom:-1px;padding:8px 12px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--ink-2);font-family:inherit;font-size:15px;font-weight:600;cursor:pointer}
@@ -256,6 +259,8 @@ select{padding:8px 10px}
 </div>
 
 <div class="tiles" id="tiles"></div>
+
+<p class="method" id="method-note" hidden></p>
 
 <div class="pick">
 <div class="pick-row"><label for="model">Model in the chart</label><a href="#models">What each model means</a></div>
@@ -432,7 +437,7 @@ select{padding:8px 10px}
 </div>
 </div>
 
-<div style="display: flex; flex-direction: column; gap: 20px">
+<div id="heat-models" style="display: flex; flex-direction: column; gap: 20px">
 <div style="display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 2px solid #13272D">
 <h3 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 24px; line-height: 1.2">Heat</h3>
 <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066">Growing degree days add up warmth above a base temperature. The main view uses a 50 °F base and the sine method; the first two cards show the same example day both ways.</p>

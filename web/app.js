@@ -58,7 +58,8 @@ var HEAT = {
   gdd50avg: gdd('gdd50avg', 'Base 50 \u00B0F, average method', 'Degree days, base 50\u00A0\u00B0F, average', 'gdd_base50_average'),
   gdh: { key: 'gdh', opt: 'Growing degree hours', axis: 'Growing degree hours', unit: 'degree hours', long: 'growing degree hours', dec: 0, csv: 'growing_degree_hours', hourly: true }
 };
-var HEAT_GROUPS = [['Main view', ['gdd50']], ['Other base temperatures', ['gdd32', 'gdd40', 'gdd43', 'gdd45', 'corn']], ['Other methods', ['gdd50avg', 'gdh']]];
+// the option groups name the method, because two common methods give different totals for the same days
+var HEAT_GROUPS = [['Main view: sine method', ['gdd50']], ['Other base temperatures, sine method', ['gdd32', 'gdd40', 'gdd43', 'gdd45']], ['Other methods', ['gdd50avg', 'corn', 'gdh']]];
 
 // ---------- small helpers ----------
 function $(id) { return document.getElementById(id); }
@@ -381,7 +382,7 @@ function tiles(st, block, fam) {
       out = tile(fmt(latest(block, 'ch'), 0), 'Chill hours, 32 to 45\u00A0\u00B0F', sinceText(block, fam)) + tile(fmt(latest(block, 'cp'), 1), 'Chill portions, Dynamic model', sinceText(block, fam));
     }
   } else {
-    out = tile(fmt(latest(block, 'gdd50'), 0), 'Growing degree days, base 50\u00A0\u00B0F', sinceText(block, fam)) + normalTile(HEAT.gdd50);
+    out = tile(fmt(latest(block, 'gdd50'), 0), 'Growing degree days, base 50\u00A0\u00B0F, sine method', sinceText(block, fam)) + normalTile(HEAT.gdd50);
   }
   return out;
 }
@@ -477,10 +478,19 @@ function draw(st, file, file2, fam) {
   if (!block || !block.dates || !block.dates.length) {
     $('tiles').innerHTML = ''; box.innerHTML = ''; keys.innerHTML = '';
     head.textContent = 'No ' + (fam === 'chill' ? 'winter chill' : 'heat') + ' numbers for this station this ' + w;
-    $('daily-note').hidden = true; $('all-box').hidden = true;
+    $('daily-note').hidden = true; $('all-box').hidden = true; $('method-note').hidden = true;
     return;
   }
   $('tiles').innerHTML = tiles(st, block, fam);
+
+  // which method the big heat number uses, and what the other common method gives for the same dates
+  var mnote = $('method-note'), byAverage = fam === 'heat' ? latest(block, 'gdd50avg') : null;
+  mnote.hidden = fam !== 'heat';
+  if (fam === 'heat') {
+    mnote.innerHTML =
+      (byAverage == null ? 'The average method gives lower totals. ' : 'The average method, (high + low) \u00F7 2 \u2212 50, gives <b>' + fmt(byAverage, 0) + '</b> for the same dates. ') +
+      'Use the one your guide uses. <a href="#heat-models">How the two differ</a>';
+  }
 
   // the note for stations that report one high and one low a day
   var dailies = shownIds().filter(isDaily).map(function (id) { return BYID[id].map_name; });
