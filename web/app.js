@@ -533,6 +533,7 @@ function draw(st, file, file2, fam, curves) {
   var block = file[fam], M = models(fam), m = M[modelId(fam)], w = seasonWord(fam);
   var box = $('chart-box'), keys = $('keys'), note = $('view-note'), head = $('headline');
   $('readout').textContent = ''; note.hidden = true; note.textContent = '';
+  $('dl-msg').hidden = true; $('dl-all-msg').hidden = true;      // a "saved" line belongs to the chart it was saved from
   $('status').className = 'status ' + (file.status.level === 'ok' ? '' : file.status.level);
   $('status-text').textContent = file.status.text;
   var loc = 'https://www.google.com/maps/search/?api=1&query=' + file.lat + ',' + file.lon;
@@ -540,7 +541,9 @@ function draw(st, file, file2, fam, curves) {
   $('src').innerHTML = (state.view === 'compare' && file2 ? 'Sources: ' + srcLine(file) + '; ' + srcLine(file2) : 'Source: ' + srcLine(file)) +
     ' \u00B7 <a href="' + loc + '" rel="noopener">Where the station is</a> \u00B7 <a href="methods.html#cite">How to cite</a>';
 
+  draw.current = null;
   if (!block || !block.dates || !block.dates.length) {
+    $('all-dl').hidden = true; $('dl-all-msg').hidden = true;
     $('tiles').innerHTML = ''; box.innerHTML = ''; keys.innerHTML = '';
     head.textContent = 'No ' + (fam === 'chill' ? 'winter chill' : 'heat') + ' numbers for this station this ' + w;
     $('daily-note').hidden = true; $('all-box').hidden = true; $('method-note').hidden = true; $('yr-row').hidden = true;
@@ -569,6 +572,8 @@ function draw(st, file, file2, fam, curves) {
   }
 
   var nowText = fmt(latest(block, m.key), m.dec) + ' ' + m.long, c;
+  var shown = { view: state.view === 'compare' || state.view === 'years' ? state.view : 'season' };     // what the chart holds, for the download
+  if (state.view === 'compare') { shown.st2 = BYID[cmpId()]; shown.file2 = file2 || null; }
   if (state.view === 'compare' && file2 && file2[fam] && file2[fam].dates && file2[fam].dates.length) {
     var other = file2[fam], A = st.map_name, B = BYID[cmpId()].map_name;
     c = chartCompare(block, other, m, fam);
@@ -629,6 +634,7 @@ function draw(st, file, file2, fam, curves) {
     $('show-sw').className = 'sw-line' + (mainName ? ' past' : '');
 
     c = chartSeason(block, m, fam, picked, main);
+    shown.main = main; shown.other = picked; shown.otherName = late ? '' : otherName; shown.late = late;
     head.textContent = mainName ? headlineTwoYears(block, m, fam, mainName, otherName) : headlineSeason(block, m, fam);
     box.innerHTML = c.svg; attachReadout(box, c);
     keys.className = 'keys';
@@ -658,7 +664,8 @@ function draw(st, file, file2, fam, curves) {
   allBox.hidden = !state.all; allBtn.setAttribute('aria-expanded', String(state.all));
   allBtn.textContent = state.all ? 'Hide all models' : 'Show all models';
   if (state.all) allBox.innerHTML = allModelsTable(st, block, fam);
-  draw.current = { st: st, file: file, fam: fam };
+  $('all-dl').hidden = !state.all;
+  draw.current = { st: st, file: file, fam: fam, m: m, shown: shown };
 }
 
 // ---------- the map and the lists ----------
@@ -746,8 +753,111 @@ if (inClaude) {
   try { askedDownloads = Promise.resolve(window.claude.use('downloads')).then(function (d) { downloads = d || null; return downloads; }, function () { return null; }); }
   catch (e) { askedDownloads = Promise.resolve(null); }
 }
+// Two kinds of file. The button under the chart saves the numbers behind the chart as it stands: the model, the
+// seasons or stations picked, the normal range (csvChart). The button under the table of all models saves
+// every model for the station's current season, one row a day (csvFor).
+function todayLocal() { var now = new Date(); return now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2); }   // the reader's own calendar day
+function plainText(t) { return String(t).replace(/\u00A0/g, ' ').replace(/\s?\u00B0\s?F/g, ' F').replace(/[^\x20-\x7E]/g, ''); }   // the files stay plain ASCII, which every spreadsheet reads the same way
+function cell(v) { return v == null ? '' : v; }
+// the model's name for a file heading: the degree day models say their base and their method
+function csvModel(m) {
+  var g = /^gdd(\d+)(avg)?$/.exec(m.key);
+  return g ? 'Growing degree days, base ' + g[1] + ' F, ' + (g[2] ? 'average method' : 'single sine method') : m.opt;
+}
+// a season counted from later than its first day (a station that began or came back after it) says so
+function lateNote(block, fam, name) {
+  return KIDX[fam][block.first_day.slice(5)] > 0 ? ' At this station the count of ' + name + ' began ' + block.first_day + '.' : '';
+}
+function leapSeason(fam, season) { var y = fam === 'chill' ? +String(season).slice(0, 4) + 1 : +season; return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+// the closing lines of every heading: where the temperatures come from, who computed, how to cite, how fresh
+function csvFoot(pairs, fam, today) {
+  var two = pairs.length > 1, labels = [];
+  pairs.forEach(function (p) { if (labels.indexOf(p.file.source.label) < 0) labels.push(p.file.source.label); });
+  var dailies = pairs.filter(function (p) { return p.st.kind === 'daily'; }).map(function (p) { return p.st.map_name; });
+  var out = pairs.map(function (p) { return '# Source of the temperatures' + (two ? ' at ' + p.st.map_name : '') + ': ' + p.file.source.label + ', ' + p.file.station_name + '. ' + p.file.source.url; });
+  out.push('# Computed by the Villouta Lab chill and growing degree day tracker, University of Rhode Island. https://github.com/villoutalab/chill-tracker');
+  out.push('# How to cite: Villouta Lab chill and growing degree day tracker (' + today.slice(0, 4) + '), ' + pairs.map(function (p) { return p.st.map_name; }).join(' and ') + '. Temperatures from ' + labels.join(' and ') + '. Retrieved ' + today + '.');
+  out.push('# Data through ' + pairs.map(function (p) { return p.file[fam].last_day + (two ? ' (' + p.st.map_name + ')' : ''); }).join(' and ') + '; code version ' + pairs[0].file.code_version + '. Days run midnight to midnight Eastern Standard Time.' +
+    (dailies.length ? ' ' + dailies.join(' and ') + ': a daily station, so hourly models are estimates from the daily high and low.' : ''));
+  return out.map(plainText);
+}
+function csvSeason(cur, today) {
+  var st = cur.st, file = cur.file, fam = cur.fam, m = cur.m, block = file[fam], sh = cur.shown, w = seasonWord(fam), n = KEYS[fam].length;
+  var col = function (season) { return w + '_' + season; }, say = function (season) { return fam === 'chill' ? 'winter ' + season : 'the ' + season + ' season'; };
+  var aName = sh.main ? sh.main.season : block.season, live = !sh.main && block.in_progress;
+  var bName = sh.late ? '' : (sh.otherName || ''), nm = sh.late ? null : normalOf(block, m.key);
+  var a = sh.main ? ptsOf(sh.main.values, fam) : ptsThis(block, m.key, fam);
+  var b = !bName ? [] : (sh.other ? ptsOf(sh.other.values, fam) : ptsLast(block, m.key, fam));
+  if (!b.length) bName = '';
+  var feb29 = KIDX[fam]['02-29'], A = {}, B = {};
+  a.forEach(function (p) { A[p[0]] = p[1]; }); b.forEach(function (p) { B[p[0]] = p[1]; });
+  if (sh.main && !leapSeason(fam, aName)) delete A[feb29];      // the year files carry Feb 28 over a Feb 29 that did not exist
+  if (bName && !leapSeason(fam, bName)) delete B[feb29];
+  var head = [
+    '# ' + csvModel(m) + ', running total by day: ' + st.map_name + ' (' + file.station_name + ')',
+    '# In this file: ' + say(aName) + (live ? ' (in progress, through ' + block.last_day + ')' : '') + (bName ? ' and ' + say(bName) : '') +
+      (nm ? ', with the normal range. Normal: the middle (normal_middle) and the 10th to 90th percentile (normal_low, normal_high) of the ' + block.normal.seasons + ' complete ' + w + 's on record between ' + block.normal.first + ' and ' + block.normal.last : '') + '.',
+    '# Values: ' + m.long + ', running total since ' + (fam === 'chill' ? 'Sept 1' : 'Jan 1') + ' of each ' + w + '.' + (m.low ? ' Counted from the lowest point of the season.' : '') +
+      (sh.main ? '' : lateNote(block, fam, say(aName))) + ' An empty cell: no value for that day.'
+  ].map(plainText).concat(csvFoot([{ st: st, file: file }], fam, today));
+  var lines = [['month', 'day', col(aName)].concat(bName ? [col(bName)] : []).concat(nm ? ['normal_low', 'normal_middle', 'normal_high'] : []).join(',')];
+  for (var i = 0; i < n; i++) {
+    var key = KEYS[fam][i];
+    if (A[i] == null && B[i] == null && !(nm && nm.p50[i] != null && i !== feb29)) continue;
+    var row = [+key.slice(0, 2), +key.slice(3), cell(A[i])];
+    if (bName) row.push(cell(B[i]));
+    if (nm) row.push(cell(nm.p10[i]), cell(nm.p50[i]), cell(nm.p90[i]));
+    lines.push(row.join(','));
+  }
+  return { name: st.id + '_' + m.csv + '_' + aName + (bName ? '_vs_' + bName : '') + '.csv', text: head.concat(lines).join('\n') + '\n',
+    what: st.map_name + ': ' + m.long + ' day by day, ' + say(aName) + (bName ? ' and ' + say(bName) : '') + (nm ? ', with the normal range' : '') };
+}
+function csvYears(cur, today) {
+  var st = cur.st, file = cur.file, fam = cur.fam, m = cur.m, block = file[fam], w = seasonWord(fam), live = block.in_progress;
+  var past = usablePast(block, m.key), now = latest(block, m.key), totals = past.map(function (p) { return p.total[m.key]; }), typical = totals.length >= 3 ? median(totals) : null;
+  var by = 'total_by_' + fmtDay(block.last_day).toLowerCase().replace(/\s+/g, '_');
+  var head = [
+    '# ' + csvModel(m) + ', one row for each complete ' + w + ': ' + st.map_name + ' (' + file.station_name + ')',
+    '# Values: ' + m.long + '. ' + (fam === 'chill' ? 'Winters run Sept 1 to Apr 30 and are named by both years.' : 'Seasons run Jan 1 to Oct 31.') + (m.low ? ' Counted from the lowest point of the season.' : '') +
+      ' Only complete ' + w + 's are listed, as on the chart.',
+    live ? '# ' + by + ': the running total on ' + fmtDay(block.last_day) + ' of each ' + w + ', the latest day of this ' + w + '. The last row is this ' + w + ' so far, through ' + block.last_day + '.'
+         : '# The last row is ' + (fam === 'chill' ? 'winter ' + block.season : 'the ' + block.season + ' season') + ', the latest one.' + lateNote(block, fam, 'that ' + w)
+  ];
+  if (typical != null) head.push('# Typical ' + w + ' total, the middle of these ' + totals.length + ' ' + w + 's: ' + Math.round(typical * 100) / 100);
+  head = head.map(plainText).concat(csvFoot([{ st: st, file: file }], fam, today));
+  var lines = [[w].concat(live ? [by] : []).concat([w + '_total']).join(',')];
+  past.forEach(function (p) { lines.push([p.season].concat(live ? [cell(p.todate ? p.todate[m.key] : null)] : []).concat([cell(p.total[m.key])]).join(',')); });
+  lines.push([block.season].concat(live ? [cell(now), ''] : [cell(now)]).join(','));
+  return { name: st.id + '_' + m.csv + '_by_' + w + '.csv', text: head.concat(lines).join('\n') + '\n', what: st.map_name + ': ' + m.long + ', one row for each ' + w };
+}
+function csvCompare(cur, today) {
+  var st = cur.st, file = cur.file, fam = cur.fam, m = cur.m, a = file[fam], sh = cur.shown, st2 = sh.st2, file2 = sh.file2;
+  var b = st2 && file2 && file2[fam] && file2[fam].dates && file2[fam].dates.length ? file2[fam] : null;
+  var A = {}, B = {}, D = {}, pairs = [{ st: st, file: file }].concat(b ? [{ st: st2, file: file2 }] : []);
+  ptsThis(a, m.key, fam).forEach(function (p) { A[p[0]] = p[1]; });
+  if (b) { ptsThis(b, m.key, fam).forEach(function (p) { B[p[0]] = p[1]; }); b.dates.forEach(function (d) { var i = KIDX[fam][d.slice(5)]; if (i != null) D[i] = d; }); }
+  a.dates.forEach(function (d) { var i = KIDX[fam][d.slice(5)]; if (i != null) D[i] = d; });
+  var where = fam === 'chill' ? 'winter ' + a.season : 'the ' + a.season + ' season';
+  var head = [
+    '# ' + csvModel(m) + ', running total by day, ' + where + ': ' + pairs.map(function (p) { return p.st.map_name; }).join(' and '),
+    '# Values: ' + m.long + ', running total since ' + (fam === 'chill' ? 'Sept 1' : 'Jan 1') + '.' + (m.low ? ' Counted from the lowest point of the season.' : '') +
+      pairs.map(function (p) { return lateNote(p.file[fam], fam, where).replace('At this station', 'At ' + p.st.map_name); }).join('') + ' An empty cell: no value for that day.',
+    '# Columns: ' + pairs.map(function (p) { return p.st.id + ' = ' + p.st.map_name + ' (' + p.file.station_name + ')'; }).join('; ') + '.'
+  ].map(plainText).concat(csvFoot(pairs, fam, today));
+  var lines = [['date', st.id].concat(b ? [st2.id] : []).join(',')];
+  Object.keys(D).map(Number).sort(function (x, y) { return x - y; }).forEach(function (i) {
+    if (A[i] == null && B[i] == null) return;
+    lines.push([D[i], cell(A[i])].concat(b ? [cell(B[i])] : []).join(','));
+  });
+  return { name: st.id + (b ? '_vs_' + st2.id : '') + '_' + m.csv + '_' + a.season + '.csv', text: head.concat(lines).join('\n') + '\n',
+    what: m.long + ' day by day, ' + pairs.map(function (p) { return p.st.map_name; }).join(' and ') };
+}
+function csvChart(cur) {
+  var today = todayLocal();
+  return cur.shown.view === 'years' ? csvYears(cur, today) : cur.shown.view === 'compare' ? csvCompare(cur, today) : csvSeason(cur, today);
+}
 function csvFor(st, file, fam) {
-  var block = file[fam], ok = allowed(fam, [st.id]), M = models(fam), now = new Date(), today = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);   // the reader's own calendar day
+  var block = file[fam], ok = allowed(fam, [st.id]), M = models(fam), today = todayLocal();
   var cols = ok.map(function (id) { return M[id]; }), extra = [];
   if (fam === 'chill' && st.kind !== 'daily') { extra = [{ key: 'utah', csv: 'utah_units_from_sept_1' }, { key: 'nc', csv: 'north_carolina_units_from_sept_1' }]; }
   if (fam === 'heat') ['gdd32avg', 'gdd40avg', 'gdd43avg', 'gdd45avg'].forEach(function (k) { if (block.this[k]) extra.push({ key: k, csv: 'gdd_base' + k.slice(3, 5) + '_average' }); });
@@ -766,13 +876,14 @@ function csvFor(st, file, fam) {
     if (hasT) row.push(block.tmax_f[j] == null ? '' : block.tmax_f[j], block.tmin_f[j] == null ? '' : block.tmin_f[j]);
     lines.push(row.join(','));
   });
-  return { name: st.id + '_' + fam + '_' + block.season + '_daily.csv', text: head.concat(lines).join('\n') + '\n' };
+  return { name: st.id + '_' + fam + '_' + block.season + '_daily.csv', text: head.concat(lines).join('\n') + '\n', what: st.map_name + ', every model, one row a day' };
 }
-function download() {
-  var cur = draw.current, msg = $('dl-msg');
-  if (!cur || !cur.file[cur.fam]) return;
-  var f = csvFor(cur.st, cur.file, cur.fam), what = f.name + ' (' + cur.st.map_name + ', every model, one row a day)';
+// kind 'all': every model for the current season (the button under the table of all models); otherwise the chart as it stands
+function download(kind) {
+  var cur = draw.current, msg = $(kind === 'all' ? 'dl-all-msg' : 'dl-msg');
   var say = function (t) { msg.hidden = false; msg.textContent = t; };
+  if (!cur || !cur.file[cur.fam]) { say('There are no numbers to save for this station.'); return; }
+  var f = kind === 'all' ? csvFor(cur.st, cur.file, cur.fam) : csvChart(cur), what = f.name + ' (' + f.what + ')';
   var noSave = 'This preview cannot save files. The download works on the published page.';
   var viaViewer = function (d) {   // called straight from the click, so the viewer can save without asking where it allows that
     say('Saving ' + what + '.');
@@ -839,7 +950,8 @@ $('model').addEventListener('change', function (ev) { if (state.tab === 'chill')
 $('show').addEventListener('change', function (ev) { state[state.tab + 'Show'] = ev.target.value; render(); });
 $('yr').addEventListener('change', function (ev) { state[state.tab + 'Year'] = ev.target.value; render(); });
 $('all-btn').addEventListener('click', function () { state.all = !state.all; render(); });
-$('dl-btn').addEventListener('click', download);
+$('dl-btn').addEventListener('click', function () { download('chart'); });
+$('dl-all').addEventListener('click', function () { download('all'); });
 $('find-form').addEventListener('submit', function (ev) { ev.preventDefault(); var t = $('place').value; if (t.trim()) runFind(t); });
 $('place').addEventListener('focus', function () { loadPlaces().catch(function () {}); }, { once: true });
 $('found').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-place]'); if (b) { $('place').value = b.getAttribute('data-place'); runFind(b.getAttribute('data-place')); } });

@@ -304,11 +304,13 @@ select{padding:8px 10px}
 
 <p class="status" id="status"><i></i><span id="status-text"></span></p>
 <div class="actions">
-<button type="button" class="btn solid" id="dl-btn"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10"></path></svg>Download data (CSV)</button>
+<button type="button" class="btn solid" id="dl-btn"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10"></path></svg>Download this chart's data (CSV)</button>
 <button type="button" class="btn quiet" id="all-btn" aria-expanded="false" aria-controls="all-box">Show all models</button>
 </div>
 <p class="small" id="dl-msg" role="status" hidden></p>
 <div class="all" id="all-box" hidden></div>
+<div class="actions" id="all-dl" hidden><button type="button" class="btn quiet" id="dl-all">Download every model, day by day (CSV)</button></div>
+<p class="small" id="dl-all-msg" role="status" hidden></p>
 <p class="src" id="src"></p>
 </div>
 </section>
