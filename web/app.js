@@ -250,7 +250,8 @@ function byDay(x0, n, read) {
 function chartSeason(block, m, fam, other, main) {
   // a season that began late (a station that came back in mid-season) is drawn alone: nothing else is comparable
   var late = lateStart(block, fam), cur = main ? ptsOf(main.values, fam) : ptsThis(block, m.key, fam), nm = late ? null : normalOf(block, m.key), n = KEYS[fam].length;
-  var ink = main ? '#184453' : '#BF2F6A', mainName = main ? yearName(fam, main.season, false) : '';      // pink is kept for the season in progress
+  // pink is kept for the season in progress; a past season picked in its place is orange; the season compared with is dark teal
+  var ink = main ? PAST_INK : NOW_INK, mainName = main ? yearName(fam, main.season, false) : '';
   var last = late ? [] : (other ? ptsOf(other.values, fam) : ptsLast(block, m.key, fam));
   var otherName = other ? yearName(fam, other.season, false) : (fam === 'chill' ? 'last winter' : 'last season');
   var max = 0;
@@ -266,14 +267,19 @@ function chartSeason(block, m, fam, other, main) {
       s += '<path d="' + linePath(mid, x, y) + '" fill="none" stroke="#8FA39F" stroke-width="1.2"></path>';
     }
   }
-  if (last.length > 1) s += '<path d="' + linePath(last, x, y) + '" fill="none" stroke="#4B6066" stroke-width="1.6" stroke-dasharray="5 5"></path>';
+  // the compared season: a full line like the main one, a little thinner, ending in a diamond where the main one ends in a dot
+  if (last.length > 1) {
+    var le = last[last.length - 1], lx = r1(x(le[0])), ly = r1(y(le[1]));
+    s += '<path d="' + linePath(last, x, y) + '" fill="none" stroke="' + CMP_INK + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>';
+    s += '<rect x="' + r1(lx - 4.5) + '" y="' + r1(ly - 4.5) + '" width="9" height="9" transform="rotate(45 ' + lx + ' ' + ly + ')" fill="' + CMP_INK + '"></rect>';
+  }
   if (cur.length) {
     var end = cur[cur.length - 1], ex = r1(x(end[0])), ey = r1(y(end[1]));
     if (cur.length > 1) s += '<path d="' + linePath(cur, x, y) + '" fill="none" stroke="' + ink + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>';
     if (block.in_progress && !main) {
       var right = ex > 440;
-      s += '<line x1="' + ex + '" y1="26" x2="' + ex + '" y2="' + PB + '" stroke="#BF2F6A" stroke-width="1" stroke-dasharray="2 3"></line>';
-      s += '<text x="' + (right ? ex - 6 : ex + 6) + '" y="22"' + (right ? ' text-anchor="end"' : '') + ' style="fill:#BF2F6A">' + fmtDay(block.last_day) + '</text>';
+      s += '<line x1="' + ex + '" y1="26" x2="' + ex + '" y2="' + PB + '" stroke="' + NOW_INK + '" stroke-width="1" stroke-dasharray="2 3"></line>';
+      s += '<text x="' + (right ? ex - 6 : ex + 6) + '" y="22"' + (right ? ' text-anchor="end"' : '') + ' style="fill:' + NOW_INK + '">' + fmtDay(block.last_day) + '</text>';
     }
     s += '<circle cx="' + ex + '" cy="' + ey + '" r="5" fill="' + ink + '"></circle>';
   }
@@ -465,6 +471,12 @@ function attachReadout(svgBox, c) {
   });
 }
 
+var NOW_INK = '#BF2F6A', PAST_INK = '#D55E00', CMP_INK = '#184453';
+// a legend swatch for a line of the season chart: the line with its end mark (a dot, or a diamond for the compared season)
+function swLine(ink, diamond) {
+  return '<svg class="sw-svg" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true"><line x1="0" y1="6" x2="26" y2="6" stroke="' + ink + '" stroke-width="' + (diamond ? 2.5 : 3) + '"></line>' +
+    (diamond ? '<rect x="9.5" y="2.5" width="7" height="7" transform="rotate(45 13 6)" fill="' + ink + '"></rect>' : '<circle cx="13" cy="6" r="4" fill="' + ink + '"></circle>') + '</svg>';
+}
 var SW_PINK = '<svg width="26" height="12" viewBox="0 0 26 12" aria-hidden="true"><line x1="0" y1="6" x2="26" y2="6" stroke="#BF2F6A" stroke-width="3"></line><circle cx="13" cy="6" r="4.5" fill="#BF2F6A"></circle></svg>';
 var SW_TEAL = '<svg width="26" height="12" viewBox="0 0 26 12" aria-hidden="true"><line x1="0" y1="6" x2="26" y2="6" stroke="#184453" stroke-width="2.5" stroke-dasharray="7 4"></line><rect x="9" y="2" width="8" height="8" transform="rotate(45 13 6)" fill="#184453"></rect></svg>';
 
@@ -621,16 +633,16 @@ function draw(st, file, file2, fam, curves) {
     box.innerHTML = c.svg; attachReadout(box, c);
     keys.className = 'keys';
     // each drawn season with its own numbers: a past one at its end, and by today's date beside the season in progress
-    var solid = '<span><span class="sw-line"></span>' + (fam === 'chill' ? 'This winter' : esc(block.season) + ' season') + ': ' + nowText + '</span>', dashed = '';
+    var solid = '<span>' + swLine(NOW_INK) + (fam === 'chill' ? 'This winter' : esc(block.season) + ' season') + ': ' + nowText + '</span>', dashed = '';
     if (mainName) {
       var pm = pastOf(block, mainName), mt = pm && pm.total ? pm.total[m.key] : null;
-      solid = '<span><span class="sw-line past"></span>' + esc(yearName(fam, mainName, false, true)) + (mt != null ? ': ' + fmt(mt, m.dec) + ' ' + m.long + ' in all' : '') + '</span>';
+      solid = '<span>' + swLine(PAST_INK) + esc(yearName(fam, mainName, false, true)) + (mt != null ? ': ' + fmt(mt, m.dec) + ' ' + m.long + ' in all' : '') + '</span>';
     }
     if (!late && otherName && (picked || (block.last && block.last[m.key]))) {
       var po = pastOf(block, otherName), nums = [];
       if (!mainName && po && block.in_progress && po.todate && po.todate[m.key] != null) nums.push(fmt(po.todate[m.key], m.dec) + ' by ' + fmtDay(block.last_day));
       if (po && po.total && po.total[m.key] != null) nums.push(fmt(po.total[m.key], m.dec) + ' in all');
-      dashed = '<span><span class="sw-dash"></span>' + esc(yearName(fam, otherName, otherName === lastName && !mainName, true)) + (nums.length ? ': ' + nums.join(', ') : '') + '</span>';
+      dashed = '<span>' + swLine(CMP_INK, true) + esc(yearName(fam, otherName, otherName === lastName && !mainName, true)) + (nums.length ? ': ' + nums.join(', ') : '') + '</span>';
     }
     keys.innerHTML = solid + dashed +
       (nm ? '<span><span class="sw-band"></span>Normal range, last ' + block.normal.seasons + ' ' + w + 's</span><span><span class="sw-mid"></span>Middle of that range</span>' : '');

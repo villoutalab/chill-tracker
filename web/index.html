@@ -141,7 +141,8 @@ select{padding:8px 10px}
 .keys{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink-2)}
 .keys>span{display:inline-flex;align-items:center;gap:6px}
 .sw-line{display:inline-block;width:18px;height:3px;border-radius:2px;background:var(--accent)}
-.sw-line.past{background:#184453}
+.sw-line.past{background:#D55E00}
+.sw-line.cmp{background:#184453}
 .sw-dash{display:inline-block;width:18px;border-top:2px dashed var(--ink-2)}
 .sw-mid{display:inline-block;width:18px;border-top:1.5px solid var(--line-2)}
 .sw-band{display:inline-block;width:18px;height:10px;background:var(--band);border:1px solid var(--line)}
@@ -289,7 +290,7 @@ select{padding:8px 10px}
 <div class="cmp" id="yr-row" hidden>
 <label class="field" for="show"><span><span class="sw-line" id="show-sw" aria-hidden="true"></span><span>Season</span></span>
 <select id="show"></select></label>
-<label class="field" for="yr"><span><span class="sw-dash" aria-hidden="true"></span><span>Compare with</span></span>
+<label class="field" for="yr"><span><span class="sw-line cmp" aria-hidden="true"></span><span>Compare with</span></span>
 <select id="yr"></select></label>
 </div>
 

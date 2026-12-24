@@ -99,8 +99,8 @@ def other_year(page, tag, station, model, pick_index, share):
     total = "{:,.1f}".format(past["total"][model]) if model == "cp" else "{:,.0f}".format(past["total"][model])
     if (total + " in all") not in d["keys"]:
         problems.append(f"[{tag}] the legend lacks '{total} in all' for {name}: {d['keys']}")
-    if page.locator("#chart-box svg path[stroke-dasharray='5 5']").count() != 1:
-        problems.append(f"[{tag}] no dashed line for {name}")
+    if page.locator("#chart-box svg path[stroke='#184453']").count() != 1 or page.locator("#chart-box svg path[stroke='#BF2F6A']").count() != 1:
+        problems.append(f"[{tag}] the chart does not hold one pink line for this season and one dark line for {name}")
     return pick
 
 
@@ -153,8 +153,11 @@ def two_years(page, tag, station, model, a_index, b_index, share):
             problems.append(f"[{tag}] headline does not give the difference {diff} of the printed totals {va} and {vb}: {d['headline']}")
     if "this " in ro or page.locator("#chart-box svg [stroke='#BF2F6A'], #chart-box svg [fill='#BF2F6A']").count() != 0:
         problems.append(f"[{tag}] the season in progress still shows in a two-year view")
-    if page.locator("#chart-box svg path[stroke='#184453']").count() != 1 or page.locator("#chart-box svg path[stroke-dasharray='5 5']").count() != 1:
-        problems.append(f"[{tag}] the two seasons are not drawn as one solid and one dashed line")
+    if page.locator("#chart-box svg path[stroke='#D55E00']").count() != 1 or page.locator("#chart-box svg path[stroke='#184453']").count() != 1:
+        problems.append(f"[{tag}] the two seasons are not drawn as one orange and one dark line")
+    widths = page.eval_on_selector_all("#chart-box svg path[stroke='#D55E00'], #chart-box svg path[stroke='#184453']", "els => els.map(e => +e.getAttribute('stroke-width'))")
+    if not widths or min(widths) < 2.5 or any(page.eval_on_selector_all("#chart-box svg path[stroke='#184453']", "els => els.map(e => e.getAttribute('stroke-dasharray'))")):
+        problems.append(f"[{tag}] the compared season is not a full line of similar weight: widths {widths}")
     return a, b
 
 
@@ -298,8 +301,8 @@ with sync_playwright() as pw:
         if len(opts) > 2:
             page.select_option("#yr", opts[2])
             page.wait_for_function("() => /could not be loaded/.test(document.getElementById('view-note').textContent)", timeout=8000)
-            print("   year file missing:", page.inner_text("#view-note"), "| dashed line still drawn:", page.locator("#chart-box svg path[stroke-dasharray='5 5']").count() == 1, "| errors:", errs)
-            if errs or page.locator("#chart-box svg path[stroke-dasharray='5 5']").count() != 1:
+            print("   year file missing:", page.inner_text("#view-note"), "| last season's line still drawn:", page.locator("#chart-box svg path[stroke='#184453']").count() == 1, "| errors:", errs)
+            if errs or page.locator("#chart-box svg path[stroke='#184453']").count() != 1:
                 problems.append("[missing year file] the chart did not fall back cleanly")
         ctx.close()
     browser.close()
