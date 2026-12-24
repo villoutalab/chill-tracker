@@ -5,3 +5,4 @@ log/
 *.Rhistory
 .RData
 .DS_Store
+__pycache__/

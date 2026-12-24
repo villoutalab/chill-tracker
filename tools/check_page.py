@@ -61,6 +61,48 @@ def point(page, share):
     return page.inner_text("#readout")
 
 
+MONTHS = {"Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7, "Aug": 8, "Sept": 9, "Oct": 10, "Nov": 11, "Dec": 12}
+
+
+def other_year(page, tag, station, model, pick_index, share):
+    """Pick another year in the Compare with menu and hold the legend and the read-out against the files."""
+    import re
+    fam = "chill" if page.get_attribute("#tab-chill", "aria-pressed") == "true" else "heat"
+    block = json.load(open(os.path.join(site, "data", "station", station + ".json")))[fam]
+    opts = page.eval_on_selector_all("#yr option", "els => els.map(e => [e.value, e.textContent])")
+    usable = [q["season"] for q in block["past"] if q["usable"] and q["total"].get(model) is not None]
+    print(f"   compare-with menu ({tag}): {len(opts)} choices, newest {opts[:2]}, oldest {opts[-1:]} | complete past seasons in the file: {len(usable)} | shown: {page.is_visible('#yr-row')}")
+    if len(opts) != len(set(usable) | {block["last"]["season"]}):
+        problems.append(f"[{tag}] the menu has {len(opts)} years, the file {len(set(usable) | {block['last']['season']})}")
+    if not os.path.isdir(os.path.join(site, "data", "seasons")) or len(opts) <= pick_index:
+        return None
+    pick = opts[pick_index][0]
+    page.select_option("#yr", pick)
+    page.wait_for_function("p => document.getElementById('keys').textContent.indexOf(p) >= 0", arg=pick, timeout=8000)
+    d = panel(page)
+    curve = [x for x in json.load(open(os.path.join(site, "data", "seasons", station, model + ".json")))["seasons"] if x["season"] == pick][0]["values"]
+    keys = json.load(open(os.path.join(site, "data", "seasons", station, model + ".json")))["keys"]
+    past = [q for q in block["past"] if q["season"] == pick][0]
+    ro = point(page, share)
+    print(f"   picked {pick} | legend: {d['keys']}")
+    print(f"   read-out: {ro}")
+    name = ("winter " + pick) if fam == "chill" else (pick + " season")
+    m = re.match(r"(\w+) (\d+): .*" + re.escape(name) + r" ([\d,.]+)", ro)
+    if not m:
+        problems.append(f"[{tag}] the read-out does not name {name}: {ro}")
+    else:
+        want = curve[keys.index("%02d-%02d" % (MONTHS[m.group(1)], int(m.group(2))))]
+        got = float(m.group(3).replace(",", ""))
+        if abs(got - want) > (0.051 if "." in m.group(3) else 0.51):      # the page rounds to the model's own decimals
+            problems.append(f"[{tag}] read-out says {got} for {name} on {m.group(1)} {m.group(2)}, the file {want}")
+    total = "{:,.1f}".format(past["total"][model]) if model == "cp" else "{:,.0f}".format(past["total"][model])
+    if (total + " in all") not in d["keys"]:
+        problems.append(f"[{tag}] the legend lacks '{total} in all' for {name}: {d['keys']}")
+    if page.locator("#chart-box svg path[stroke-dasharray='5 5']").count() != 1:
+        problems.append(f"[{tag}] no dashed line for {name}")
+    return pick
+
+
 def show(tag, d):
     print(f"--- {tag}")
     for k, v in d.items():
@@ -82,6 +124,18 @@ with sync_playwright() as pw:
     # read-out under the pointer
     print("   read-out:", point(page, 0.42))
 
+    # another year against this one
+    picked = other_year(page, "computer", "kingston", "cp", 8, 0.42)
+    page.locator(".card.read").screenshot(path=f"{shots}/2b-computer-other-year.png")
+    if picked:
+        page.select_option("#station", "narragansett"); d = panel(page)      # few seasons on file: back to the last one
+        print("   same view at the USDA site: menu shown:", page.is_visible("#yr-row"), "| choice:", page.eval_on_selector("#yr", "e => e.value") or "last", "| legend:", d["keys"])
+        page.select_option("#station", "kingston"); d = panel(page)
+        if page.eval_on_selector("#yr", "e => e.value") != "":
+            problems.append("[computer] the year stayed picked after a station without it")
+        page.select_option("#model", "ch"); other_year(page, "computer, chill hours", "kingston", "ch", 3, 0.6); page.select_option("#model", "cp")
+        page.select_option("#yr", "")
+
     page.click("#view-years"); show("Kingston, past years", panel(page))
     print("   read-out:", point(page, 0.6), "| note:", page.inner_text("#view-note"))
     page.locator(".card.read").screenshot(path=f"{shots}/2-computer-years.png")
@@ -98,6 +152,8 @@ with sync_playwright() as pw:
 
     page.click("#tab-heat"); show("Kingston, heat, 2026 season", panel(page))
     page.locator(".card.read").screenshot(path=f"{shots}/4-computer-heat.png")
+    if other_year(page, "computer, heat", "kingston", "gdd50", 5, 0.7):
+        page.select_option("#yr", "")
     page.click("#view-years"); show("Kingston, heat, past years", panel(page))
     page.select_option("#station", "providence"); page.click("#view-season"); show("Providence, heat (ended above normal)", panel(page))
     page.select_option("#model", "gdh"); show("Providence, growing degree hours", panel(page))
@@ -140,7 +196,29 @@ with sync_playwright() as pw:
     page.locator("#models").screenshot(path=f"{shots}/10-phone-models.png")
     page.goto(base + "methods.html"); page.wait_for_timeout(300)
     print("   methods sideways overflow (px):", page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth"))
-    ctx.close(); browser.close()
+    page.goto(base + "index.html"); panel(page)
+    if other_year(page, "phone", "kingston", "cp", 4, 0.5):
+        page.evaluate("document.getElementById('view-season').scrollIntoView()"); page.wait_for_timeout(300)
+        page.screenshot(path=f"{shots}/11-phone-other-year.png")
+        print("   sideways overflow with a year picked (px):", page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth"))
+    ctx.close()
+
+    # a year whose file cannot be had: the chart still comes, with last season and a plain note
+    if os.path.isdir(os.path.join(site, "data", "seasons")):
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = ctx.new_page(); errs = []
+        page.on("pageerror", lambda e: errs.append(str(e)[:200]))
+        page.route("**/data/seasons/**", lambda route: route.abort())
+        page.goto(base + "index.html"); panel(page)
+        opts = page.eval_on_selector_all("#yr option", "els => els.map(e => e.value)")
+        if len(opts) > 2:
+            page.select_option("#yr", opts[2])
+            page.wait_for_function("() => /could not be loaded/.test(document.getElementById('view-note').textContent)", timeout=8000)
+            print("   year file missing:", page.inner_text("#view-note"), "| dashed line still drawn:", page.locator("#chart-box svg path[stroke-dasharray='5 5']").count() == 1, "| errors:", errs)
+            if errs or page.locator("#chart-box svg path[stroke-dasharray='5 5']").count() != 1:
+                problems.append("[missing year file] the chart did not fall back cleanly")
+        ctx.close()
+    browser.close()
 
 print("\nproblems:", len(problems))
 for p in problems[:30]:
