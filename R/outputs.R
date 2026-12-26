@@ -9,6 +9,9 @@ SOURCE_INFO <- list(
   COOP = list(label = "NWS Cooperative Observer station, from RCC-ACIS", url = "https://www.rcc-acis.org/"))
 
 num <- function(x, digits) { x <- round(as.numeric(x), digits); x[!is.finite(x)] <- NA; x }
+# A series for the page: written as a list even when it holds a single value. Without this a season's first
+# day (Jan 2 for heat, Sept 2 for chill) went out as a bare number and a bare date, which the page cannot read.
+series <- function(x) I(x)
 
 # One family ("chill" or "heat") of one station for the page.
 #   cur    result of station_season() for the shown season, or NULL
@@ -46,14 +49,14 @@ season_block <- function(id, family, label, in_progress, cur, store) {
   for (m in models) {
     dg <- model_digits(m)
     if (!(m %in% names(tot))) next
-    this[[m]] <- num(tot[[m]], dg)
+    this[[m]] <- series(num(tot[[m]], dg))
     mat <- season_matrix(store, id, family, m, prev$season)
     # the whole of last season, on the season calendar in `keys`, so the page can draw how it went on from here
-    if (length(last_label) && last_label %in% colnames(mat)) last[[m]] <- num(mat[, last_label], dg)
+    if (length(last_label) && last_label %in% colnames(mat)) last[[m]] <- series(num(mat[, last_label], dg))
     um <- mat[, colnames(mat) %in% prev_usable$season, drop = FALSE]
     nm <- normals_from(um)
     if (!all(is.na(nm$p50))) {
-      normal[[m]] <- list(p10 = num(nm$p10, dg), p50 = num(nm$p50, dg), p90 = num(nm$p90, dg))
+      normal[[m]] <- list(p10 = series(num(nm$p10, dg)), p50 = series(num(nm$p50, dg)), p90 = series(num(nm$p90, dg)))
       if (comparable) vs[[m]] <- days_vs_normal(utils::tail(tot[[m]], 1), today_index, nm$p50)
     }
     for (i in seq_len(nrow(prev))) {
@@ -68,15 +71,15 @@ season_block <- function(id, family, label, in_progress, cur, store) {
     season = label, in_progress = in_progress, from_history = from_history,
     first_day = as.character(min(dates)), last_day = as.character(max(dates)),
     estimated = isTRUE(cur$estimated), pct_filled = cur$pct_filled, note = cur$note, basis = cur$kind_note,
-    dates = as.character(dates), this = this,
-    keys = keys,                                          # the season calendar (month-day), which `last` and `normal` follow
+    dates = series(as.character(dates)), this = this,
+    keys = series(keys),                                          # the season calendar (month-day), which `last` and `normal` follow
     last = if (length(last)) c(list(season = last_label), last) else NULL,
-    normal = if (length(normal)) c(list(seasons = nrow(prev_usable), first = min(prev_usable$season), last = max(prev_usable$season), keys = keys), normal) else NULL,
+    normal = if (length(normal)) c(list(seasons = nrow(prev_usable), first = min(prev_usable$season), last = max(prev_usable$season), keys = series(keys)), normal) else NULL,
     vs_normal_days = if (length(vs)) vs else NULL,
     past = past,
-    incomplete_days = as.character(cur$incomplete_days))
+    incomplete_days = series(as.character(cur$incomplete_days)))
   if (family == "heat" && all(c("tmax_f", "tmin_f") %in% names(tot))) {
-    out$tmax_f <- num(tot$tmax_f, 1); out$tmin_f <- num(tot$tmin_f, 1)
+    out$tmax_f <- series(num(tot$tmax_f, 1)); out$tmin_f <- series(num(tot$tmin_f, 1))
   }
   out
 }
@@ -96,9 +99,9 @@ season_curves <- function(id, family, label, store) {
     mat <- season_matrix(store, id, family, m, prev$season)
     if (ncol(mat) == 0 || all(is.na(mat))) next
     dg <- model_digits(m)
-    out[[m]] <- list(schema = 1, id = id, family = family, model = m, keys = keys,
+    out[[m]] <- list(schema = 1, id = id, family = family, model = m, keys = series(keys),
                      seasons = lapply(seq_len(nrow(prev)), function(i)
-                       list(season = prev$season[i], usable = isTRUE(prev$usable[i]), values = num(mat[, prev$season[i]], dg))))
+                       list(season = prev$season[i], usable = isTRUE(prev$usable[i]), values = series(num(mat[, prev$season[i]], dg)))))
   }
   out
 }

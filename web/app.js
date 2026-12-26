@@ -382,7 +382,12 @@ function headlineSeason(block, m, fam) {
     if (lateStart(block, fam)) return 'Readings began ' + fmtDay(block.first_day) + ', so this ' + w + ' is not compared with normal';
     var endNormal = nm.p50[lastIndex(block, fam)];
     if (now != null && endNormal > 0 && !block.in_progress) return seasonName(block, fam) + ' ended ' + fmt(Math.abs(now / endNormal - 1) * 100, 0) + '% ' + (now >= endNormal ? 'above' : 'below') + ' a normal ' + w;
-    return 'Already past the total of a normal ' + w;
+    if (now == null) return 'No value for this ' + w + ' yet';
+    var whole = null;                                   // what a normal season adds up to: the last value of its curve
+    for (var i = nm.p50.length - 1; i >= 0 && whole == null; i--) if (nm.p50[i] != null) whole = nm.p50[i];
+    if (whole != null && now > whole) return 'Already past the total of a normal ' + w;
+    // the engine gives no day count while neither this season nor a normal one has built up 2% of a normal total
+    return 'Too early to compare with a normal ' + w + ': ' + (fam === 'chill' ? 'chill' : 'heat') + ' has barely started to build';
   }
   var d = Math.abs(vs), days = d + ' ' + plural(d, 'day', 'days');
   if (block.in_progress) return vs === 0 ? 'Right at a normal ' + w + ' for this date' : 'About ' + days + (vs > 0 ? ' ahead of' : ' behind') + ' a normal ' + w;
@@ -393,6 +398,7 @@ function headlineYears(block, m, fam, c) {
   if (!n) return 'No earlier complete ' + w + ' on record at this station';
   if (c.now == null) return 'No value for this ' + w + ' yet';
   if (block.in_progress) {
+    if (c.now <= 0) return 'No ' + stuff + ' has built up yet this ' + w;
     var k = c.past.filter(function (p) { return p.todate && p.todate[m.key] != null && p.todate[m.key] < c.now; }).length;
     return 'More ' + stuff + ' by this date than in ' + k + ' of the last ' + n + ' ' + w + 's';
   }
@@ -623,12 +629,14 @@ function draw(st, file, file2, fam, curves) {
     } else if (!mainName && otherName === lastName && wantYear) { state[fam + 'Year'] = ''; saveState(); }    // the plain view needs no file next time
     var ssel = $('show'), ysel = $('yr');
     $('yr-row').hidden = choices.length < 2;
-    ssel.innerHTML = '<option value="">' + esc(fam === 'chill' ? 'This winter (' + block.season + ')' : block.season + ' season' + (block.in_progress ? ' (this season)' : '')) + '</option>' +
+    ssel.innerHTML = '<option value="">' + esc(fam === 'chill' ? 'This winter (' + block.season + ')' : block.in_progress ? 'This season (' + block.season + ')' : block.season + ' season') + '</option>' +
       choices.map(function (p) { return '<option value="' + esc(p.season) + '">' + esc(yearName(fam, p.season, false, true)) + '</option>'; }).join('');
     ssel.value = mainName;
     ysel.innerHTML = rest.map(function (p) {
       var isLast = p.season === lastName;
-      return '<option value="' + esc(p.season) + '">' + esc(yearName(fam, p.season, isLast, true) + (isLast && fam === 'chill' ? ' (' + p.season + ')' : '') + (isLast && fam !== 'chill' ? ' (last season)' : '')) + '</option>';
+      // "last season" is only said while the season on show is running: in November the 2026 season is over, and "last season" could mean either
+      var label = fam === 'chill' ? yearName(fam, p.season, isLast, true) + (isLast ? ' (' + p.season + ')' : '') : isLast && block.in_progress ? 'Last season (' + p.season + ')' : p.season + ' season';
+      return '<option value="' + esc(p.season) + '">' + esc(label) + '</option>';
     }).join('');
     ysel.value = otherName;
     $('show-sw').className = 'sw-line' + (mainName ? ' past' : '');

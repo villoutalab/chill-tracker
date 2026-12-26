@@ -132,5 +132,26 @@ test_that("history build and daily update work end to end on synthetic weather",
   expect_equal(k2$data_through, "2026-12-23")                  # the others moved on
   st2 <- jsonlite::fromJSON(file.path(tmp, "site2", "data", "status.json"), simplifyVector = FALSE)
   expect_equal(unlist(st2$kept_from_previous_run), c("narragansett", "nfoster"))
+
+  # New Year. On Jan 1 the latest complete day is Dec 31, so the degree day season on show is still the old
+  # one. On Jan 2 the new season has one day: its lists must still go out as lists (they went out as a bare
+  # date and bare numbers, which the page cannot read), and it is too early to compare it with a normal.
+  u3 <- run_script("run_update.R", c(file.path(tmp, "site3"), file.path(tmp, "history")), c("CHILL_MOCK=1", "CHILL_TODAY=2027-01-01"))
+  expect_equal(u3$status, 0L, info = paste(tail(u3$out, 15), collapse = "\n"))
+  h3 <- jsonlite::fromJSON(file.path(tmp, "site3", "data", "station", "kingston.json"), simplifyVector = FALSE)$heat
+  expect_equal(h3$season, "2026"); expect_false(h3$in_progress)
+  u4 <- run_script("run_update.R", c(file.path(tmp, "site4"), file.path(tmp, "history")), c("CHILL_MOCK=1", "CHILL_TODAY=2027-01-02"))
+  expect_equal(u4$status, 0L, info = paste(tail(u4$out, 15), collapse = "\n"))
+  k4 <- jsonlite::fromJSON(file.path(tmp, "site4", "data", "station", "kingston.json"), simplifyVector = FALSE)
+  h4 <- k4$heat
+  expect_equal(h4$season, "2027"); expect_true(h4$in_progress)
+  expect_equal(h4$first_day, "2027-01-01"); expect_equal(h4$last_day, "2027-01-01")
+  expect_true(is.list(h4$dates)); expect_equal(unlist(h4$dates), "2027-01-01")
+  for (m in names(h4$this)) { expect_true(is.list(h4$this[[m]]), info = m); expect_equal(length(h4$this[[m]]), 1, info = m) }
+  expect_true(is.list(h4$tmax_f)); expect_true(is.list(h4$tmin_f))
+  expect_true(is.list(h4$incomplete_days))
+  expect_equal(h4$last$season, "2026")                          # the season that ended in October is now the last one
+  expect_null(h4$vs_normal_days$gdd50)                          # nothing has built up on either side: too early to say
+  expect_equal(k4$chill$season, "2026-27"); expect_equal(length(k4$chill$dates), 123)    # the winter goes on: Sept 1 to Jan 1
   unlink(tmp, recursive = TRUE)
 })

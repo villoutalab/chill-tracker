@@ -199,6 +199,14 @@ test_that("seasons line up by calendar day and normals need enough years", {
   expect_gt(days_vs_normal(p50[130], 120, p50), 0)   # today's total is what normal reaches 10 days later
   expect_equal(days_vs_normal(p50[130], 120, p50), 10L)
   expect_equal(days_vs_normal(p50[100], 120, p50), -20L)
+  # Early in a season the normal curve is flat. Jan 1 to 3, 2027 on the degree day tab: 0 so far, normal 0.
+  late <- c(rep(0, 60), seq(0, 2700, length.out = 245)[-1])            # nothing for two months, then a steady climb
+  expect_true(is.na(days_vs_normal(0, 2, late)))                       # nothing on either side: too early to say
+  expect_true(is.na(days_vs_normal(0.4, 20, late)))                    # one warm afternoon is not weeks ahead
+  expect_true(is.na(days_vs_normal(30, 62, late)))                     # still under 2% of a normal season on both sides
+  expect_equal(days_vs_normal(0, 80, late), -20L)                      # still nothing 20 days after normal left zero
+  expect_equal(days_vs_normal(late[90], 80, late), 10L)                # past the floor: counted as before
+  expect_true(is.na(days_vs_normal(2800, 200, late)))                  # beyond a whole normal season
 })
 
 test_that("chill estimated from daily highs and lows is close to the hourly truth", {

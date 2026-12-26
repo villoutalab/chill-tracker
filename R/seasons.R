@@ -114,10 +114,19 @@ normals_from <- function(mat, min_seasons = 10) {
 
 # Days ahead of (+) or behind (-) normal: how far today's total sits from the
 # day on which the normal curve reaches the same total.
+# NA when there is no normal for the day, when the total is beyond a whole normal season, and when it
+# is too early to say: while neither this season nor a normal one has built up 2% of a normal season's
+# total, the normal curve is still flat, and one warm afternoon or one cool night would count as weeks.
 days_vs_normal <- function(value, today_index, p50) {
   if (is.na(value) || all(is.na(p50)) || is.na(p50[today_index])) return(NA_integer_)
   reach <- which(!is.na(p50) & p50 >= value)
   if (length(reach) == 0) return(NA_integer_)        # beyond the normal season total
-  if (value <= 0) return(NA_integer_)
+  if (max(value, p50[today_index]) < 0.02 * max(p50, na.rm = TRUE)) return(NA_integer_)   # too early to say
+  if (value <= 0) {
+    # nothing yet, while a normal season has begun: behind by the days since the normal left zero
+    zero <- which(!is.na(p50) & p50 <= 0)
+    zero <- zero[zero <= today_index]
+    return(if (length(zero)) as.integer(max(zero) - today_index) else NA_integer_)
+  }
   as.integer(reach[1] - today_index)
 }
