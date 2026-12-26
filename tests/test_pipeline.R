@@ -286,3 +286,20 @@ test_that("a failed download is not stored as a season without data", {
   again <- build_history_year(store, st, 2025, as.Date("2026-12-23"), mock_collect, mock_daily)
   expect_true("providence" %in% again$seasons$id)
 })
+
+test_that("a daily station that misses a few reports is behind, not silent", {
+  source(file.path(root, "R", "outputs.R"), local = TRUE)
+  none <- list(list(in_progress = TRUE, estimated = FALSE, note = ""))
+  daily <- data.frame(kind = "daily", launch_status = "ready", stringsAsFactors = FALSE)
+  hourly <- data.frame(kind = "hourly", launch_status = "ready", stringsAsFactors = FALSE)
+  last <- as.Date("2026-12-25")
+  # Christmas 2026: the observers' last usable report gave Dec 22; three days later the stations had left the map
+  expect_equal(station_status(daily, as.Date("2026-12-22"), last, none), list(level = "amber", text = "Latest complete day: Dec 22"))
+  expect_equal(station_status(daily, as.Date("2026-12-18"), last, none)$level, "amber")      # a week behind: still shown
+  expect_equal(station_status(daily, as.Date("2026-12-17"), last, none), list(level = "grey", text = "No complete day since Dec 17"))
+  expect_equal(station_status(daily, last, last, none), list(level = "ok", text = "Data complete this season"))
+  expect_equal(station_status(daily, as.Date(NA), last, none), list(level = "grey", text = "No data received"))
+  # an hourly sensor keeps the short limit
+  expect_equal(station_status(hourly, as.Date("2026-12-23"), last, none)$level, "amber")
+  expect_equal(station_status(hourly, as.Date("2026-12-22"), last, none), list(level = "grey", text = "No complete day since Dec 22"))
+})

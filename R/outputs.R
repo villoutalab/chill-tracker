@@ -109,7 +109,11 @@ station_status <- function(st_row, data_through, last_day, blocks) {
   lag <- as.integer(as.Date(last_day) - data_through)
   est <- any(vapply(blocks, function(b) !is.null(b) && isTRUE(b$in_progress) && isTRUE(b$estimated) && st_row$kind == "hourly", TRUE))
   notes <- unlist(lapply(blocks, function(b) if (!is.null(b) && nzchar(b$note)) b$note))
-  if (lag > 2) return(list(level = "grey", text = paste0("No complete day since ", format(data_through, "%b %d"))))
+  # How far behind counts as silent (grey: the page takes the station off the map). An hourly sensor with no
+  # complete day for three days is down. A cooperative observer reads once a day and now and then skips a
+  # holiday or a weekend: that station is behind, not gone, so it stays (amber) until it is over a week behind.
+  silent_after <- if (identical(as.character(st_row$kind), "daily")) 7L else 2L
+  if (lag > silent_after) return(list(level = "grey", text = paste0("No complete day since ", format(data_through, "%b %d"))))
   if (lag > 0) return(list(level = "amber", text = paste0("Latest complete day: ", format(data_through, "%b %d"))))
   if (est) return(list(level = "amber", text = "More than 5% of this season's hours were filled in"))
   if (length(notes)) return(list(level = "amber", text = paste0(toupper(substr(notes[1], 1, 1)), substring(notes[1], 2))))
