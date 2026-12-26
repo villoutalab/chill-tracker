@@ -33,6 +33,7 @@ test_that("history build and daily update work end to end on synthetic weather",
   expect_equal(u$status, 0L, info = paste(tail(u$out, 15), collapse = "\n"))
   idx <- jsonlite::fromJSON(file.path(tmp, "site", "data", "stations.json"), simplifyVector = FALSE)
   expect_equal(length(idx$stations), 15)
+  for (v in c("cp", "ch", "gdd50")) expect_true(is.numeric(idx$stations[[1]][[v]]) && length(idx$stations[[1]][[v]]) == 1, info = v)   # one number each, not a list
   expect_equal(idx$data_through, "2026-12-22")
   expect_true(idx$chill_in_progress); expect_false(idx$heat_in_progress)
 

@@ -57,7 +57,7 @@ keep_previous <- function(id) {
   csvs <- list.files(file.path(prev_dir, "data", "csv"), pattern = paste0("^", id, "_"), full.names = TRUE)
   dir.create(file.path(out_dir, "data", "csv"), showWarnings = FALSE, recursive = TRUE)
   file.copy(csvs, file.path(out_dir, "data", "csv"), overwrite = TRUE)
-  newest <- function(b, m) if (is.null(b) || is.null(b$this[[m]])) NULL else utils::tail(unlist(b$this[[m]]), 1)
+  newest <- function(b, m) if (is.null(b) || is.null(b$this[[m]])) NULL else utils::tail(unlist(b$this[[m]]), 1)   # read back from a file: plain lists
   list(id = id, map_name = doc$map_name, state = doc$state, kind = doc$kind, lat = doc$lat, lon = doc$lon, status = doc$status,
        data_through = doc$data_through, cp = newest(doc$chill, "cp"), ch = newest(doc$chill, "ch"), gdd50 = newest(doc$heat, "gdd50"),
        cp_vs_normal_days = doc$chill$vs_normal_days$cp, gdd50_vs_normal_days = doc$heat$vs_normal_days$gdd50)
@@ -93,7 +93,8 @@ for (i in seq_len(nrow(st))) {
               status = status, chill = b_chill, heat = b_heat)
   write_json(doc, file.path(out_dir, "data", "station", paste0(id, ".json")))
 
-  last_of <- function(b, m) if (is.null(b) || is.null(b$this[[m]])) NULL else utils::tail(b$this[[m]], 1)
+  # one number for the map's index: taken out of the series, which is marked to be written as a list
+  last_of <- function(b, m) if (is.null(b) || is.null(b$this[[m]])) NULL else utils::tail(as.vector(unclass(b$this[[m]])), 1)
   index[[length(index) + 1]] <- list(id = id, map_name = st$map_name[i], state = st$state[i], kind = st$kind[i],
     lat = st$lat[i], lon = st$lon[i], status = status,
     data_through = if (is.na(r$data_through)) NULL else as.character(r$data_through),
