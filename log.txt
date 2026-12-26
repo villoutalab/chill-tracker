@@ -1,0 +1,92 @@
+R: R version 4.6.2 (2026-10-29)
+Now: 2026-12-26 20:57:12 UTC; today in EST: 2026-12-26
+
+==================== RCC-ACIS: daily stations, and the hour at which they are read, year by year ====================  [0 s]
+USC00375270 NORTH FOSTER 1 E: 8183 days asked, 7738 with both values
+  other names of this record: 375270 2; USC00375270 6; FTFR1 7
+  days with a high, by year (rows) and hour of reading (columns):
+      hour
+year     7  23
+  2004   0 153
+  2005   0 365
+  2006   0 365
+  2007   0 365
+  2008   0 366
+  2009   0 365
+  2010   0 365
+  2011   0 364
+  2012   0 366
+  2013   0 365
+  2014   0 365
+  2015   0 365
+  2016   0 366
+  2017   0 365
+  2018   0 365
+  2019   0 365
+  2020   0 365
+  2021   0 365
+  2022   0 365
+  2023   0 365
+  2024   0 366
+  2025   0 185
+  2026  53  49
+  hour of reading over the last 120 days: Sep 12 to Oct 31 at 23; Nov 01 to Dec 26 at 7
+USC00069388 WEST THOMPSON LAKE: 8183 days asked, 7978 with both values
+  other names of this record: 069388 2; 066660 2; USC00069388 6; USC00066660 6; WTPC3 7
+  days with a high, by year (rows) and hour of reading (columns):
+      hour
+year     6   7   8  12
+  2004   0   0  80   0
+  2005   0   0 357   0
+  2006  30   0 328   0
+  2007   0 354  10   0
+  2008   0 365   0   0
+  2009 203 162   0   0
+  2010 198 165   1   1
+  2011   0 365   0   0
+  2012   0 366   0   0
+  2013   0 365   0   0
+  2014   0 365   0   0
+  2015   0 365   0   0
+  2016   0 365   0   0
+  2017   0 365   0   0
+  2018   0 365   0   0
+  2019   0 364   0   0
+  2020   0 364   0   0
+  2021   0 354   0   0
+  2022   0 332   0   0
+  2023   0 343   0   0
+  2024   0 355   0   0
+  2025   0 365   0   0
+  2026   0 353   0   0
+  hour of reading over the last 120 days: Aug 28 to Dec 23 at 7
+
+==================== RCC-ACIS: official daily values for the hourly stations (cross-check source) ====================  [2 s]
+  USW00054797  KINGSTON 1 W                       read at hour 0,7       last 6 days: 42/23  40/25  50/22  45/21  60/45  62/50
+               other names of this record: 54797 1; 374269 2; USW00054797 6; PFKR1 7; USW00054797 32
+  KPVD         RHODE ISLAND T.F. GREEN INTERNATIO read at hour 24        last 6 days: 41/27  49/37  45/30  57/28  63/56  60/32
+               other names of this record: 14765 1; 376698 2; PVD 3; 72507 4; KPVD 5; USW00014765 6; PVD 7; USW00014765 32
+  KWST         WESTERLY STATE AIRPORT             read at hour 0,24      last 6 days: 41/27  51/36  45/27  56/27  61/55  57/35
+               other names of this record: 14794 1; WST 3; KWST 5; USW00014794 6; KWST 7; USW00014794 32
+  3053 19      Narragansett - Tribal SCAN         read at hour 23        last 6 days: 42/24  54/30  46/23  57/24  61/55  58/33
+               other names of this record: 3053 19
+  KBID         BLOCK ISLAND STATE AP              read at hour -1,0,24   last 6 days: 42/30  50/41  43/35  55/40  60/55  M/M
+               other names of this record: 94793 1; 370896 2; BID 3; KBID 5; USW00094793 6; BID 7; USW00094793 32
+  KSFZ         NORTH CENTRAL STATE AIRPORT        read at hour -1,0,24   last 6 days: 38/24  47/33  44/25  55/26  M/M  M/M
+               other names of this record: 64710 1; SFZ 3; KSFZ 5; USW00064710 6; USW00064710 32
+  KUUU         NEWPORT STATE AP                   read at hour -1        last 6 days: M/M  M/M  M/M  M/M  M/M  M/M
+               other names of this record: 14787 1; UUU 3; KUUU 5; USW00014787 6; USW00014787 32
+FAILED: ACIS KOQU: RCC-ACIS error: No data available
+  KIJD         WILLIMANTIC WINDHAM AP             read at hour 0,24      last 6 days: 39/19  49/28  45/23  60/25  63/59  60/34
+               other names of this record: 54767 1; IJD 3; KIJD 5; USW00054767 6; USW00054767 32
+  KGON         GROTON NEW LONDON AP               read at hour 0,24      last 6 days: 41/26  52/30  46/24  57/27  60/55  56/35
+               other names of this record: 14707 1; GON 3; KGON 5; USW00014707 6; USW00014707 32
+  KTAN         TAUNTON MUNICIPAL AP               read at hour 0,24      last 6 days: 40/24  49/27  45/25  56/24  62/55  62/33
+               other names of this record: 54777 1; TAN 3; KTAN 5; USW00054777 6; USW00054777 32
+  KEWB         NEW BEDFORD MUNICIPAL AP           read at hour 0,24      last 6 days: 41/26  50/36  45/26  54/26  61/54  62/34
+               other names of this record: 94726 1; 195251 2; EWB 3; KEWB 5; USW00094726 6; EWB 7; USW00094726 32
+  KORH         WORCESTER REGIONAL AIRPORT         read at hour 24        last 6 days: 33/23  43/31  41/28  44/28  61/42  59/29
+               other names of this record: 94746 1; 199923 2; ORH 3; 72510 4; KORH 5; USW00094746 6; ORH 7; USW00094746 32
+
+==================== done ====================  [4 s]
+finished 2026-12-26 20:57:16 UTC
