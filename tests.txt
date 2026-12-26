@@ -1,0 +1,15 @@
+Reference implementations:
+  chillR: installed chillR 0.77
+  degday: installed degday 0.4.0
+end_to_end: ..............................................................................................................................................................
+models: .......................................................................
+pipeline: ......................................................................................................................2026-12-26 20:52:21Z  history: block 2025 (2024-08-28 to 2025-11-01), seasons: chill 2024-25, heat 2025
+2026-12-26 20:52:21Z    nfoster: 310 days from RCC-ACIS; highs taken a day late on 100% of days (compared with neighbouring stations, month by month; hour of reading on file: 7); months a day late 10, same day 0, undecided 6
+2026-12-26 20:52:21Z    not stored, to be asked for again (download failed): providence
+..2026-12-26 20:52:21Z  history: block 2025 (2024-08-28 to 2025-11-01), seasons: chill 2024-25, heat 2025
+2026-12-26 20:52:22Z    nfoster: 310 days from RCC-ACIS; highs taken a day late on 100% of days (compared with neighbouring stations, month by month; hour of reading on file: 7); months a day late 10, same day 0, undecided 6
+........
+
+══ DONE ════════════════════════════════════════════════════════════════════════
+
+Tests run: 357  failed: 0  errors: 0  skipped: 0
