@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rhode Island chill and growing degree days</title>
+<meta name="claude:search" content="A tracker of winter chill and growing degree days for growers in Rhode Island and nearby Connecticut and Massachusetts. Pick a weather station on the map, from a list or by town or ZIP code, then read chill hours, chill portions and degree days for this season against last season and the normal range, compare two stations, or see past years as bars. Dark teal band, white cards and a pink line for the current season. Also known as a chill hours calculator, chill portions tracker or GDD tracker.">
+<meta name="description" content="Winter chill and growing degree days for Rhode Island and nearby Connecticut and Massachusetts, updated every day from NOAA and USDA weather stations. From the Villouta Lab, University of Rhode Island.">
+<link rel="icon" href="assets/logo-badge.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Besley:wght@500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" media="print" id="webfonts">
+<script>/* The web fonts never hold up the page: it shows at once in system fonts and switches when they arrive. */
+(function (l) { function on() { l.media = 'all'; } if (l.sheet) on(); else l.addEventListener('load', on); })(document.getElementById('webfonts'));</script>
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Besley:wght@500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap"></noscript>
+<style>
+:root{
+  /* The lab site's look: dark teal ink on a pale grey-green page, one pink accent that always means "this season".
+     Layout: teal band, then two cards side by side (pick a station | read the numbers); one column under 900px. */
+  --ink:#13272D; --ink-2:#4B6066; --paper:#F4F6F3; --card:#FFFFFF; --line:#D2DBD7; --line-2:#8FA39F;
+  --teal-900:#103440; --teal-800:#184453; --teal-600:#2C6375; --teal-soft:#6E9AA0; --mist:#AEC6C8; --on-teal:#EFF5F2;
+  --accent:#BF2F6A; --accent-soft:#FF93B9; --band:#E8EDE9; --ok:#2F7A4F; --warn:#B7791F; --idle:#8A9A96;
+  --display:Besley,Georgia,serif; --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.6}
+a{color:var(--ink)}a:hover{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1152px;margin:0 auto;padding-left:24px;padding-right:24px}
+.eyebrow{margin:0;font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[hidden]{display:none!important}
+
+/* grids shared with the sections below */
+.gt-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}
+.gt-trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 40px}
+.gt-foot{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:28px 48px}
+.gt-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.gt-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.gt-bases{border-collapse:separate;border-spacing:0;overflow:clip}
+.gt-bases tbody tr:last-child th,.gt-bases tbody tr:last-child td{border-bottom:0}
+@media (max-width:900px){.gt-grid,.gt-trio,.gt-foot,.gt-two,.gt-three{grid-template-columns:minmax(0,1fr)}}
+
+/* header */
+.site-head{background:var(--teal-900);color:var(--on-teal);border-bottom:3px solid var(--teal-600)}
+.head-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 32px;padding-top:10px;padding-bottom:10px}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:var(--on-teal)}
+.brand:hover{color:var(--on-teal)}
+.brand img{height:46px;width:auto;display:block}
+.brand strong{display:block;font-family:var(--display);font-weight:600;font-size:19px;line-height:1.1}
+.brand small{display:block;margin-top:2px;font-family:var(--mono);font-size:10.5px;line-height:1.3;letter-spacing:.07em;text-transform:uppercase;color:var(--mist)}
+.site-nav{display:flex;flex-wrap:wrap;gap:2px 4px;margin:0 -10px}
+.site-nav a{padding:7px 10px;font-size:15px;font-weight:500;text-decoration:none;color:var(--mist);border-bottom:2px solid transparent}
+.site-nav a:hover{color:var(--on-teal)}
+.site-nav a[aria-current=page]{color:var(--on-teal);border-bottom-color:var(--accent-soft)}
+html.embed .site-head,html.embed .site-foot{display:none}
+
+/* teal band */
+.hero{position:relative;overflow:hidden;background:var(--teal-800);color:var(--on-teal)}
+.gt-roots{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right top;pointer-events:none;-webkit-mask-image:linear-gradient(to right,transparent 40%,#000 64%);mask-image:linear-gradient(to right,transparent 40%,#000 64%)}
+.hero-in{position:relative;padding-top:56px;padding-bottom:60px;display:flex;flex-direction:column;gap:16px}
+.hero .eyebrow{color:var(--mist)}
+.hero h1{margin:0;font-family:var(--display);font-weight:600;font-size:46px;line-height:1.1;letter-spacing:-.01em;max-width:640px;text-wrap:balance}
+.hero .lede{margin:0;font-size:18px;line-height:1.55;max-width:560px}
+.hero .more{margin:4px 0 0}
+.hero a{color:var(--on-teal);font-weight:500;text-decoration-color:var(--accent-soft);text-decoration-thickness:2px;text-underline-offset:.2em}
+
+/* the two cards */
+.main{padding-top:44px;padding-bottom:56px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.card.read{padding:20px 22px;gap:16px}
+.field{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--ink-2)}
+input[type=text],select{min-height:44px;max-width:100%;padding:8px 12px;border:1px solid var(--line-2);border-radius:4px;background:var(--card);color:var(--ink);font-family:inherit;font-size:16px}
+select{padding:8px 10px}
+.btn{min-height:44px;padding:10px 16px;border:1px solid var(--teal-900);border-radius:4px;background:var(--card);color:var(--teal-900);font-family:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--paper)}
+.btn.solid{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-color:var(--teal-900);background:var(--teal-900);color:var(--on-teal)}
+.btn.solid:hover{background:var(--teal-800)}
+.btn.quiet{padding:10px 18px;border-color:var(--ink-2);background:transparent;color:var(--ink);font-weight:500}
+.find{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.find .field{flex:1 1 220px}
+.found{margin:0;font-size:14px;line-height:1.45}
+.found button{padding:0;border:0;background:none;color:var(--ink);font:inherit;text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:.2em;cursor:pointer}
+.map{position:relative;width:100%;aspect-ratio:1000/932;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:#DCE7E6}
+.map>img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.map .geo{position:absolute;transform:translate(-50%,-50%);font-family:var(--mono);font-size:11px;line-height:1.3;letter-spacing:.14em;text-align:center;color:var(--ink-2);pointer-events:none}
+.map .sea{position:absolute;transform:translate(-50%,-50%);font-family:var(--display);font-style:italic;font-size:13px;color:#3E5F66;white-space:nowrap;pointer-events:none}
+.map .lab{position:absolute;font-family:var(--mono);font-size:11.5px;font-weight:500;color:#2F474E;white-space:nowrap;pointer-events:none;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+.map .lab.on{font-size:13px;font-weight:600;color:var(--ink)}
+.map .lab.b{font-size:12.5px;font-weight:600;color:var(--ink)}
+.map .dot{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;padding:0;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.map .dot i{display:block;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--teal-800)}
+.map .dot.daily i{background:var(--teal-soft)}
+.map .dot.on{z-index:2}
+.map .dot.on i{width:18px;height:18px;background:var(--accent);border:3px solid #fff;box-shadow:0 0 0 2px var(--accent)}
+.map .dot.b i{width:15px;height:15px;border-radius:2px;background:var(--teal-800);border:2px solid #fff;box-shadow:0 0 0 2px var(--teal-800);transform:rotate(45deg)}
+.map .you{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid var(--ink);border-radius:50%;background:rgba(255,255,255,.6);pointer-events:none}
+.map .you::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--ink-2)}
+.legend>span{display:inline-flex;align-items:center;gap:6px}
+.key-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--teal-800)}
+.key-dot.daily{background:var(--teal-soft)}
+.key-you{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--ink)}
+.fine{margin:0;font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--ink-2)}
+
+.st-name{margin:0;font-family:var(--display);font-weight:600;font-size:30px;line-height:1.15}
+.st-sub{margin:4px 0 0;font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--ink-2)}
+.seg{display:flex;align-self:flex-start;border:1px solid var(--ink-2);border-radius:6px;overflow:hidden}
+.seg button{min-height:44px;padding:9px 18px;border:0;background:var(--card);color:var(--ink);font-family:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.seg button+button{border-left:1px solid var(--ink-2)}
+.seg button[aria-pressed=true]{background:var(--teal-900);color:var(--on-teal)}
+.tiles{display:flex;flex-wrap:wrap;gap:12px}
+.tile{flex:1 1 160px;min-width:0;border:1px solid var(--line);border-radius:6px;padding:12px 14px;background:var(--paper)}
+.tile em{display:block;margin-bottom:4px;font-style:normal;font-family:var(--mono);font-size:11.5px;font-weight:500;line-height:1.3;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.tile.ref em{color:var(--ink-2)}
+.tile b{display:block;font-family:var(--display);font-size:38px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile span{display:block;font-size:14px;line-height:1.4}
+.tile small{display:block;font-family:var(--mono);font-size:11.5px;color:var(--ink-2)}
+.pick{display:flex;flex-direction:column;gap:6px}
+.pick-row{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 16px;font-size:14px;color:var(--ink-2)}
+.pick-row a{display:inline-block;padding:11px 0;margin:-11px 0;font-weight:500;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:.2em}
+.method{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.method b{color:var(--ink);font-weight:600}
+.method a{font-weight:500;text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:.2em;white-space:nowrap}
+.note{margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:var(--paper);font-size:13.5px;line-height:1.5}
+.views{display:flex;flex-wrap:wrap;gap:0 4px;border-bottom:1px solid var(--line)}
+.views button{min-height:44px;margin-bottom:-1px;padding:8px 12px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--ink-2);font-family:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.views button[aria-pressed=true]{border-bottom-color:var(--accent);color:var(--ink)}
+.cmp{display:flex;flex-wrap:wrap;gap:12px}
+.cmp .field{flex:1 1 180px;min-width:0}
+.cmp .field>span{display:flex;align-items:center;gap:8px}
+#yr-row .field{flex:1 1 180px}
+.view{display:flex;flex-direction:column;gap:14px}
+.headline{margin:0;font-family:var(--display);font-size:21px;font-weight:600;line-height:1.3;text-wrap:balance}
+.chart{display:block;width:100%;height:auto;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.chart text{font-family:var(--mono);font-size:11px;fill:var(--ink-2)}
+.readout{margin:-6px 0 0;min-height:18px;font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--ink)}
+.keys{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink-2)}
+.keys>span{display:inline-flex;align-items:center;gap:6px}
+.sw-line{display:inline-block;width:18px;height:3px;border-radius:2px;background:var(--accent)}
+.sw-line.past{background:#D55E00}
+.sw-line.cmp{background:#184453}
+.sw-dash{display:inline-block;width:18px;border-top:2px dashed var(--ink-2)}
+.sw-mid{display:inline-block;width:18px;border-top:1.5px solid var(--line-2)}
+.sw-band{display:inline-block;width:18px;height:10px;background:var(--band);border:1px solid var(--line)}
+.sw-box{display:inline-block;width:12px;height:12px}
+.cmp-keys{display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.4}
+.cmp-keys div{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px}
+.cmp-keys b{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.cmp-keys span{color:var(--ink-2)}
+.small{margin:0;font-size:13px;line-height:1.5;color:var(--ink-2)}
+.status{margin:0;display:flex;align-items:flex-start;gap:8px;font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--ink-2)}
+.status i{flex:none;display:inline-block;width:9px;height:9px;margin-top:4px;border-radius:50%;background:var(--ok)}
+.status.amber i{background:var(--warn)}.status.grey i{background:var(--idle)}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+.all{overflow-x:auto;border:1px solid var(--line);border-radius:6px}
+.all table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.all caption{padding:10px 12px 4px;text-align:left;font-size:13px;color:var(--ink-2)}
+.all th,.all td{padding:7px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.all tbody tr:last-child th,.all tbody tr:last-child td{border-bottom:0}
+.all th:first-child,.all td:first-child{text-align:left;white-space:normal}
+.all thead th{font-family:var(--mono);font-size:11.5px;font-weight:500;color:var(--ink-2);white-space:normal;vertical-align:bottom}
+.all tbody th{font-weight:500}
+.src{margin:0;font-family:var(--mono);font-size:12px;line-height:1.55;color:var(--ink-2)}
+.src a{color:var(--accent)}
+.load{margin:0;padding:14px 16px;border:1px solid var(--line);border-radius:6px;background:var(--paper);font-size:15px}
+
+@media (max-width:600px){
+  body{font-size:16px}
+  .wrap{padding-left:16px;padding-right:16px}
+  .gt-roots{opacity:.36;-webkit-mask-image:linear-gradient(to right,transparent 8%,#000 75%);mask-image:linear-gradient(to right,transparent 8%,#000 75%)}
+  .hero-in{padding-top:36px;padding-bottom:42px;gap:14px}
+  .hero h1{font-size:33px}
+  .hero .lede{font-size:17px}
+  .eyebrow{font-size:11.5px}
+  .main{padding-top:24px;padding-bottom:32px}
+  .gt-grid{gap:16px}
+  .card,.card.read{padding:16px;gap:12px}
+  .st-name{font-size:26px}
+  .seg{align-self:stretch}.seg button{flex:1 1 0;padding:9px 12px}
+  .tiles{gap:10px}.tile{flex-basis:140px;padding:10px 12px}.tile b{font-size:32px}
+  .headline{font-size:19px}
+  .map .lab{font-size:9.5px}.map .lab.on{font-size:11px}.map .lab.b{font-size:10.5px}
+  .map .geo{font-size:9.5px}.map .geo.ct{top:59%!important}.map .sea{font-size:11.5px}
+  /* the sections below keep the computer layout's inline sizes; these few step down on a phone */
+  .sec-in{padding:32px 16px 40px!important}
+  #models h2{font-size:28px!important}#models h3{font-size:21px!important}#models h4{font-size:19px!important}
+}
+</style>
+</head>
+<body>
+
+<header class="site-head">
+<div class="wrap head-row">
+<a class="brand" href="https://villoutalab.com/#home"><img src="assets/logo-badge.png" alt=""><span><strong>Villouta Lab</strong><small>Controlled Environment Agriculture</small></span></a>
+<nav class="site-nav" aria-label="Villouta Lab website">
+<a href="https://villoutalab.com/#home">Home</a>
+<a href="https://villoutalab.com/#research">Research</a>
+<a href="https://villoutalab.com/#people">People</a>
+<a href="https://villoutalab.com/#publications">Publications</a>
+<a href="https://villoutalab.com/#teaching">Teaching</a>
+<a href="https://villoutalab.com/#news">News</a>
+<a href="#top" aria-current="page">Grower tools</a>
+<a href="https://villoutalab.com/#contact">Contact</a>
+</nav>
+</div>
+</header>
+
+<section class="hero" id="top">
+<picture>
+<source media="(max-width:600px)" srcset="assets/roots-phone.svg">
+<img class="gt-roots" src="assets/roots-desktop.svg" alt="" aria-hidden="true">
+</picture>
+<div class="wrap hero-in">
+<p class="eyebrow" id="hero-eyebrow">Grower tools · Updated every morning</p>
+<h1>Chill and growing degree days</h1>
+<p class="lede">Winter chill and spring heat for Rhode Island and nearby Connecticut and Massachusetts, from NOAA and USDA weather stations. Pick the station nearest your farm.</p>
+<p class="more"><a href="methods.html">How we calculate</a></p>
+</div>
+</section>
+
+<main class="wrap main">
+<div class="gt-grid">
+
+<section class="card" aria-labelledby="pick-h">
+<h2 class="eyebrow" id="pick-h">1 · Pick a station</h2>
+<form class="find" id="find-form" novalidate>
+<label class="field" for="place">Your town or ZIP code<input type="text" id="place" name="place" list="place-list" autocomplete="off" inputmode="text" placeholder="e.g. Foster or 02825"></label>
+<datalist id="place-list"></datalist>
+<button type="submit" class="btn" id="find-btn">Find nearest</button>
+</form>
+<p class="found" id="found" role="status" aria-live="polite" hidden></p>
+<div class="map" id="map">
+<img src="assets/sne-map.svg" alt="Map of Rhode Island with nearby Connecticut and Massachusetts">
+<span class="geo ct" aria-hidden="true" style="left:13%;top:44%">CONNECTICUT</span>
+<span class="geo" aria-hidden="true" style="left:60.9%;top:10.6%">MASSACHUSETTS</span>
+<span class="geo" aria-hidden="true" style="left:48.5%;top:50.5%;letter-spacing:.1em">RHODE<br>ISLAND</span>
+<span class="sea" aria-hidden="true" style="left:80%;top:90%">Atlantic Ocean</span>
+<span class="sea" aria-hidden="true" style="left:16%;top:87%">Long Island Sound</span>
+<div id="map-dots"></div>
+</div>
+<div class="legend"><span><span class="key-dot"></span>Hourly station</span><span><span class="key-dot daily"></span>Daily station: one high and one low a day</span><span id="you-key" hidden><span class="key-you"></span><span id="you-name">Your place</span></span></div>
+<label class="field" for="station">Or choose from the list
+<select id="station"></select>
+</label>
+<p class="fine" id="count-line">Stations in Rhode Island, Connecticut and Massachusetts</p>
+</section>
+
+<section class="card read" aria-labelledby="st-name">
+<p class="eyebrow">2 · Read the numbers</p>
+<div>
+<h2 class="st-name" id="st-name">Loading the stations</h2>
+<p class="st-sub" id="st-sub">&nbsp;</p>
+</div>
+<p class="load" id="load-msg" role="status">Loading today's numbers.</p>
+
+<div id="panel" hidden style="display:flex;flex-direction:column;gap:16px">
+<div class="seg" role="group" aria-label="What to show">
+<button type="button" id="tab-chill" aria-pressed="true">Winter chill</button>
+<button type="button" id="tab-heat" aria-pressed="false">Heat (GDD)</button>
+</div>
+
+<div class="tiles" id="tiles"></div>
+
+<p class="method" id="method-note" hidden></p>
+
+<div class="pick">
+<div class="pick-row"><label for="model">Model in the chart</label><a href="#models">What each model means</a></div>
+<select id="model"></select>
+</div>
+
+<p class="note" id="daily-note" hidden></p>
+
+<div class="views" role="group" aria-label="Chart view">
+<button type="button" id="view-season" aria-pressed="true">This season</button>
+<button type="button" id="view-years" aria-pressed="false">Past years</button>
+<button type="button" id="view-compare" aria-pressed="false">Compare</button>
+</div>
+
+<div class="cmp" id="cmp-row" hidden>
+<label class="field" for="cmp-a"><span><svg width="26" height="12" viewBox="0 0 26 12" aria-hidden="true"><line x1="0" y1="6" x2="26" y2="6" stroke="#BF2F6A" stroke-width="3"></line><circle cx="13" cy="6" r="4.5" fill="#BF2F6A"></circle></svg><span>Compare</span></span>
+<select id="cmp-a"></select></label>
+<label class="field" for="cmp-b"><span><svg width="26" height="12" viewBox="0 0 26 12" aria-hidden="true"><line x1="0" y1="6" x2="26" y2="6" stroke="#184453" stroke-width="2.5" stroke-dasharray="7 4"></line><rect x="9" y="2" width="8" height="8" transform="rotate(45 13 6)" fill="#184453"></rect></svg><span>with</span></span>
+<select id="cmp-b"></select></label>
+</div>
+
+<div class="cmp" id="yr-row" hidden>
+<label class="field" for="show"><span><span class="sw-line" id="show-sw" aria-hidden="true"></span><span>Season</span></span>
+<select id="show"></select></label>
+<label class="field" for="yr"><span><span class="sw-line cmp" aria-hidden="true"></span><span>Compare with</span></span>
+<select id="yr"></select></label>
+</div>
+
+<div class="view" id="view">
+<p class="headline" id="headline">&nbsp;</p>
+<div id="chart-box"></div>
+<p class="readout" id="readout" aria-hidden="true"></p>
+<div id="keys"></div>
+<p class="small" id="view-note" hidden></p>
+</div>
+
+<p class="status" id="status"><i></i><span id="status-text"></span></p>
+<div class="actions">
+<button type="button" class="btn solid" id="dl-btn"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10"></path></svg>Download chart data (CSV)</button>
+<button type="button" class="btn quiet" id="all-btn" aria-expanded="false" aria-controls="all-box">Show all models</button>
+</div>
+<p class="small" id="dl-msg" role="status" hidden></p>
+<div class="all" id="all-box" hidden></div>
+<div class="actions" id="all-dl" hidden><button type="button" class="btn quiet" id="dl-all">Download all models (CSV)</button></div>
+<p class="small" id="dl-all-msg" role="status" hidden></p>
+<p class="src" id="src"></p>
+</div>
+</section>
+
+</div>
+</main>
+
+<section style="border-top: 1px solid #D2DBD7">
+<div class="sec-in" style="max-width: 1152px; margin: 0 auto; padding: 48px 24px 64px">
+<div class="gt-trio">
+<div style="display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 2px solid #13272D">
+<h3 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 20px; line-height: 1.2">What is winter chill?</h3>
+<p style="margin: 0; font-size: 16px; color: #4B6066">Apples, peaches, blueberries and other fruit crops need enough cool weather in winter to bloom well in spring. Chill hours count the hours between 32 and 45 °F; chill portions also discount warm spells.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 2px solid #13272D">
+<h3 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 20px; line-height: 1.2">What are growing degree days?</h3>
+<p style="margin: 0; font-size: 16px; color: #4B6066">Crops and insects develop faster as it warms. Growing degree days add up each day's heat above a base temperature, 50 °F by default, and many crop and pest guides are timed by them.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 2px solid #13272D">
+<h3 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 20px; line-height: 1.2">Where the numbers come from</h3>
+<p style="margin: 0; font-size: 16px; color: #4B6066">Hourly temperatures from NOAA's reference stations at URI, airport weather stations and a USDA soil-climate station, plus daily highs and lows from two National Weather Service cooperative stations near the Connecticut line. All are checked every morning before the page updates.</p>
+<a href="methods.html" style="font-weight: 500; text-decoration-color: #BF2F6A; text-decoration-thickness: 2px; text-underline-offset: 0.2em">Read the methods</a>
+</div>
+</div>
+</div>
+</section>
+
+<section id="models" style="border-top: 1px solid #D2DBD7">
+<div class="sec-in" style="max-width: 1152px; margin: 0 auto; padding: 56px 24px 72px; display: flex; flex-direction: column; gap: 40px">
+
+<div style="display: flex; flex-direction: column; gap: 12px; max-width: 760px">
+<p style="margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #4B6066">Behind the numbers</p>
+<h2 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 34px; line-height: 1.15; text-wrap: balance">The models, in plain words</h2>
+<p style="margin: 0; font-size: 17px; line-height: 1.6; color: #4B6066">Every model below answers one of two questions: how much useful cold has the crop had this winter, or how much useful warmth this season. They differ in how they score each hour or day. Cards marked Main view are the numbers at the top of this page; any of the others can be charted from the Model in the chart list, and Show all models puts them side by side. Each card links to a plain-language read and to the original study.</p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; border-bottom: 2px solid #13272D">
+<h3 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 24px; line-height: 1.2">Winter chill</h3>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; font-size: 14px; line-height: 1.4; color: #4B6066">
+<span style="font-weight: 600; color: #13272D">How each hour counts in the strips:</span>
+<span style="display: inline-flex; align-items: center; gap: 7px"><span style="display: inline-block; width: 22px; height: 12px; border-radius: 2px; background: #184453"></span>Counts fully</span>
+<span style="display: inline-flex; align-items: center; gap: 7px"><span style="display: inline-block; width: 22px; height: 12px; border-radius: 2px; background: #6E9AA0"></span>Counts half</span>
+<span style="display: inline-flex; align-items: center; gap: 7px"><span style="display: inline-block; width: 22px; height: 12px; border-radius: 2px; background: #E8EDE9; box-shadow: inset 0 0 0 1px #8FA39F"></span>Doesn't count</span>
+<span style="display: inline-flex; align-items: center; gap: 7px"><span style="display: inline-block; width: 22px; height: 12px; border-radius: 2px; background: repeating-linear-gradient(135deg, #BF2F6A 0 3px, #E58FB2 3px 5px)"></span>Takes chill away (darker takes more)</span>
+<span>Each strip runs from 28 °F to 74 °F.</span>
+</div>
+</div>
+
+<div class="gt-two">
+
+<div style="background: #FFFFFF; border: 1px solid #D2DBD7; border-radius: 6px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px">
+<h4 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 21px; line-height: 1.25">Chill hours</h4>
+<span style="padding: 3px 10px; border-radius: 999px; background: #103440; color: #EFF5F2; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 500; line-height: 1.5; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap">Main view</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div role="img" aria-label="Chill hours scoring: every hour from 32 to 45 °F counts 1; hours outside that range count nothing." style="position: relative; height: 18px; border-radius: 3px; background: #E8EDE9; overflow: hidden"><span style="position: absolute; top: 0; bottom: 0; left: 8.7%; width: 28.26%; background: #184453"></span><span style="position: absolute; inset: 0; border: 1px solid #8FA39F; border-radius: 3px"></span></div>
+<div aria-hidden="true" style="position: relative; height: 16px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; line-height: 16px; color: #4B6066"><span style="position: absolute; left: 8.7%; transform: translateX(-50%); white-space: nowrap">32 °F</span><span style="position: absolute; left: 36.96%; transform: translateX(-50%); white-space: nowrap">45 °F</span><span style="position: absolute; left: 69.57%; transform: translateX(-50%); white-space: nowrap">60 °F</span></div>
+</div>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">Counts the hours the air spends in the chilling range. The number at the top of this page counts hours from 32 to 45 °F. The original version counts every hour below 45 °F, frozen ones included.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Good for:</strong> a quick, familiar number. Many variety guides and nursery catalogs list chill needs in hours.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Keep in mind:</strong> every hour in range counts the same, and the count can't show warm spells that undo chill.</p>
+<div style="margin-top: auto; padding-top: 12px; border-top: 1px solid #D2DBD7; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45">
+<a href="https://products.climate.ncsu.edu/ag/test-chill-models/" target="_blank" rel="noopener" style="align-self: flex-start; font-weight: 500; text-decoration-color: #BF2F6A; text-decoration-thickness: 2px; text-underline-offset: 0.2em">Read more: NC State Climate Office, chill models</a>
+<span style="color: #4B6066">Original study: <a href="https://doi.org/10.21273/jashs.56.1.122" target="_blank" rel="noopener" style="color: #4B6066">Weinberger (1950)</a>, for the below 45 °F version</span>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #D2DBD7; border-radius: 6px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px">
+<h4 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 21px; line-height: 1.25">Chill portions (Dynamic model)</h4>
+<span style="padding: 3px 10px; border-radius: 999px; background: #103440; color: #EFF5F2; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 500; line-height: 1.5; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap">Main view</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div role="img" aria-label="Approximate rate at which chill portions build at a steady temperature: fastest near 45 °F, at least half as fast from 35 to 54 °F, and none from about 56 °F up." style="position: relative; height: 18px; border-radius: 3px; background: linear-gradient(to right, #E7ECE8 0%, #E5EBE7 2.17%, #E2E8E4 4.35%, #DAE1DF 6.52%, #C9D4D3 8.7%, #ACBCBE 10.87%, #81999F 13.04%, #53747E 15.22%, #4A6C77 17.39%, #476A75 19.57%, #416671 21.74%, #385E6A 23.91%, #2D5562 26.09%, #254F5C 28.26%, #1E4957 30.43%, #1B4755 32.61%, #194554 34.78%, #184453 36.96%, #1B4755 39.13%, #1C4856 41.3%, #1E4957 43.48%, #244E5C 45.65%, #2A5360 47.83%, #315865 50%, #3B606C 52.17%, #496C76 54.35%, #5D7C85 56.52%, #839BA0 58.7%, #E8EDE9 60.87%, #E8EDE9 100%); overflow: hidden"><span style="position: absolute; inset: 0; border: 1px solid #8FA39F; border-radius: 3px"></span></div>
+<div aria-hidden="true" style="position: relative; height: 16px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; line-height: 16px; color: #4B6066"><span style="position: absolute; left: 8.7%; transform: translateX(-50%); white-space: nowrap">32 °F</span><span style="position: absolute; left: 36.96%; transform: translateX(-50%); white-space: nowrap">45 °F</span><span style="position: absolute; left: 69.57%; transform: translateX(-50%); white-space: nowrap">60 °F</span></div>
+<p style="margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: #4B6066">Shading shows how fast portions build at a steady temperature (approximate): fastest near 45 °F, none from about 56 °F up.</p>
+</div>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">Chill builds in two steps. Cool hours make an unfinished product, and once enough of it builds up, it locks in as one portion. A warm spell can erase the unfinished part, but finished portions are kept.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Good for:</strong> mild winters and winters with warm spells. Many fruit researchers now prefer it.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Keep in mind:</strong> portions are a different unit from hours, so compare them only with chill needs given in portions.</p>
+<div style="margin-top: auto; padding-top: 12px; border-top: 1px solid #D2DBD7; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45">
+<a href="https://www.growingproduce.com/fruits/stone-fruit/using-a-chilling-model-to-determine-yield/" target="_blank" rel="noopener" style="align-self: flex-start; font-weight: 500; text-decoration-color: #BF2F6A; text-decoration-thickness: 2px; text-underline-offset: 0.2em">Read more: Growing Produce, Using a chilling model to determine yield</a>
+<span style="color: #4B6066">Original studies: Fishman, Erez and Couvillon (<a href="https://doi.org/10.1016/S0022-5193%2887%2980221-7" target="_blank" rel="noopener" style="color: #4B6066">1987a</a>, <a href="https://doi.org/10.1016/S0022-5193%2887%2980237-0" target="_blank" rel="noopener" style="color: #4B6066">1987b</a>)</span>
+</div>
+</div>
+
+</div>
+
+<div class="gt-three">
+
+<div style="background: #FFFFFF; border: 1px solid #D2DBD7; border-radius: 6px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<h4 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 21px; line-height: 1.25">Utah model</h4>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div role="img" aria-label="Utah model scores per hour: 34 to 36 °F counts half, 36 to 48 °F counts 1, 48 to 54 °F counts half, 54 to 60 °F counts nothing, 60 to 65 °F takes away half, and above 65 °F takes away 1." style="position: relative; height: 18px; border-radius: 3px; background: #E8EDE9; overflow: hidden"><span style="position: absolute; top: 0; bottom: 0; left: 13.04%; width: 4.35%; background: #6E9AA0"></span><span style="position: absolute; top: 0; bottom: 0; left: 17.39%; width: 26.09%; background: #184453"></span><span style="position: absolute; top: 0; bottom: 0; left: 43.48%; width: 13.04%; background: #6E9AA0"></span><span style="position: absolute; top: 0; bottom: 0; left: 69.57%; width: 10.86%; background: repeating-linear-gradient(135deg, #D97AA0 0 3px, #F3D3E0 3px 5px)"></span><span style="position: absolute; top: 0; bottom: 0; left: 80.43%; width: 19.57%; background: repeating-linear-gradient(135deg, #BF2F6A 0 3px, #E58FB2 3px 5px)"></span><span style="position: absolute; inset: 0; border: 1px solid #8FA39F; border-radius: 3px"></span></div>
+<div aria-hidden="true" style="position: relative; height: 16px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; line-height: 16px; color: #4B6066"><span style="position: absolute; left: 8.7%; transform: translateX(-50%); white-space: nowrap">32 °F</span><span style="position: absolute; left: 36.96%; transform: translateX(-50%); white-space: nowrap">45 °F</span><span style="position: absolute; left: 69.57%; transform: translateX(-50%); white-space: nowrap">60 °F</span></div>
+</div>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">Gives each hour a score by temperature. Hours from 36 to 48 °F count fully, hours a little cooler or warmer count half, and hours above 60 °F take chill away.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Good for:</strong> places with steadily cold winters. It was built from peach trees in Utah.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Keep in mind:</strong> warm afternoons can pull the total down, even below zero in a mild winter. This page counts from the season's lowest point, the usual way to read it.</p>
+<div style="margin-top: auto; padding-top: 12px; border-top: 1px solid #D2DBD7; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45">
+<a href="https://fruitsandnuts.ucdavis.edu/about-chilling-hours-units-and-portions" target="_blank" rel="noopener" style="align-self: flex-start; font-weight: 500; text-decoration-color: #BF2F6A; text-decoration-thickness: 2px; text-underline-offset: 0.2em">Read more: UC Davis Fruit and Nut Center, About chilling hours, units, and portions</a>
+<span style="color: #4B6066">Original study: <a href="https://doi.org/10.21273/hortsci.9.4.331" target="_blank" rel="noopener" style="color: #4B6066">Richardson, Seeley and Walker (1974)</a></span>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #D2DBD7; border-radius: 6px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<h4 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 21px; line-height: 1.25">Positive Utah model</h4>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div role="img" aria-label="Positive Utah uses the same hourly scores as the Utah model: 34 to 36 °F counts half, 36 to 48 °F counts 1, 48 to 54 °F counts half, 54 to 60 °F counts nothing, 60 to 65 °F takes away half, and above 65 °F takes away 1." style="position: relative; height: 18px; border-radius: 3px; background: #E8EDE9; overflow: hidden"><span style="position: absolute; top: 0; bottom: 0; left: 13.04%; width: 4.35%; background: #6E9AA0"></span><span style="position: absolute; top: 0; bottom: 0; left: 17.39%; width: 26.09%; background: #184453"></span><span style="position: absolute; top: 0; bottom: 0; left: 43.48%; width: 13.04%; background: #6E9AA0"></span><span style="position: absolute; top: 0; bottom: 0; left: 69.57%; width: 10.86%; background: repeating-linear-gradient(135deg, #D97AA0 0 3px, #F3D3E0 3px 5px)"></span><span style="position: absolute; top: 0; bottom: 0; left: 80.43%; width: 19.57%; background: repeating-linear-gradient(135deg, #BF2F6A 0 3px, #E58FB2 3px 5px)"></span><span style="position: absolute; inset: 0; border: 1px solid #8FA39F; border-radius: 3px"></span></div>
+<div aria-hidden="true" style="position: relative; height: 16px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; line-height: 16px; color: #4B6066"><span style="position: absolute; left: 8.7%; transform: translateX(-50%); white-space: nowrap">32 °F</span><span style="position: absolute; left: 36.96%; transform: translateX(-50%); white-space: nowrap">45 °F</span><span style="position: absolute; left: 69.57%; transform: translateX(-50%); white-space: nowrap">60 °F</span></div>
+<p style="margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: #4B6066">Same hourly scores as Utah; only the daily rule differs.</p>
+</div>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">Uses the Utah scores with one change: a day whose total comes out below zero counts as zero. A warm day can cancel its own chill, but never chill from earlier days.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Good for:</strong> mild winters. In South Africa, where it was developed, it matched the Dynamic model in both cold and mild areas.</p>
+<div style="margin-top: auto; padding-top: 12px; border-top: 1px solid #D2DBD7; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45">
+<a href="https://doi.org/10.17660/ActaHortic.2004.662.3" target="_blank" rel="noopener" style="align-self: flex-start; font-weight: 500; text-decoration-color: #BF2F6A; text-decoration-thickness: 2px; text-underline-offset: 0.2em">Read more: Allan (2004), Winter chilling in areas with mild winters</a>
+<span style="color: #4B6066">Original study: Linsley-Noakes, Louw and Allan (1995), Journal of the Southern African Society for Horticultural Sciences</span>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #D2DBD7; border-radius: 6px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<h4 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 21px; line-height: 1.25">North Carolina model</h4>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div role="img" aria-label="North Carolina model scores per hour: about 30 to 35 °F counts half, 35 to 45 °F counts 1, 45 to 55 °F counts half, 55 to 62 °F counts nothing, then it takes away half, 1, 1.5 and finally 2 as the hour warms from about 62 to 74 °F." style="position: relative; height: 18px; border-radius: 3px; background: #E8EDE9; overflow: hidden"><span style="position: absolute; top: 0; bottom: 0; left: 4.59%; width: 10.56%; background: #6E9AA0"></span><span style="position: absolute; top: 0; bottom: 0; left: 15.15%; width: 21.92%; background: #184453"></span><span style="position: absolute; top: 0; bottom: 0; left: 37.07%; width: 22.69%; background: #6E9AA0"></span><span style="position: absolute; top: 0; bottom: 0; left: 73.46%; width: 9.78%; background: repeating-linear-gradient(135deg, #D97AA0 0 3px, #F3D3E0 3px 5px)"></span><span style="position: absolute; top: 0; bottom: 0; left: 83.24%; width: 6.65%; background: repeating-linear-gradient(135deg, #BF2F6A 0 3px, #E58FB2 3px 5px)"></span><span style="position: absolute; top: 0; bottom: 0; left: 89.89%; width: 5.48%; background: repeating-linear-gradient(135deg, #96204F 0 3px, #CF6F97 3px 5px)"></span><span style="position: absolute; top: 0; bottom: 0; left: 95.37%; width: 4.5%; background: repeating-linear-gradient(135deg, #6B1638 0 3px, #B04C77 3px 5px)"></span><span style="position: absolute; inset: 0; border: 1px solid #8FA39F; border-radius: 3px"></span></div>
+<div aria-hidden="true" style="position: relative; height: 16px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; line-height: 16px; color: #4B6066"><span style="position: absolute; left: 8.7%; transform: translateX(-50%); white-space: nowrap">32 °F</span><span style="position: absolute; left: 36.96%; transform: translateX(-50%); white-space: nowrap">45 °F</span><span style="position: absolute; left: 69.57%; transform: translateX(-50%); white-space: nowrap">60 °F</span></div>
+</div>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">A Utah-style score with its own steps. Hours from 35 to 45 °F count fully, hours near freezing and from 45 to 55 °F count half, and warm hours take away more and more, up to 2 units an hour at 72 to 74 °F.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Good for:</strong> apples. It was built for 'Starkrimson Delicious' apple trees.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Keep in mind:</strong> as with Utah, a warm stretch can pull the total down. Here it is also counted from the season's lowest point.</p>
+<div style="margin-top: auto; padding-top: 12px; border-top: 1px solid #D2DBD7; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45">
+<a href="https://products.climate.ncsu.edu/ag/test-chill-models/" target="_blank" rel="noopener" style="align-self: flex-start; font-weight: 500; text-decoration-color: #BF2F6A; text-decoration-thickness: 2px; text-underline-offset: 0.2em">Read more: NC State Climate Office, chill models</a>
+<span style="color: #4B6066">Original study: <a href="https://doi.org/10.21273/jashs.108.6.957" target="_blank" rel="noopener" style="color: #4B6066">Shaltout and Unrath (1983)</a></span>
+</div>
+</div>
+
+</div>
+</div>
+
+<div id="heat-models" style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 2px solid #13272D">
+<h3 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 24px; line-height: 1.2">Heat</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066">Growing degree days add up warmth above a base temperature. The main view uses a 50 °F base and the sine method; the first two cards show the same example day both ways.</p>
+</div>
+
+<div class="gt-two">
+
+<div style="background: #FFFFFF; border: 1px solid #D2DBD7; border-radius: 6px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px">
+<h4 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 21px; line-height: 1.25">Growing degree days, sine method</h4>
+<span style="padding: 3px 10px; border-radius: 999px; background: #103440; color: #EFF5F2; font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 500; line-height: 1.5; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap">Main view</span>
+</div>
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 6px">
+<div role="img" aria-label="Example day with a low of 40 °F and a high of 70 °F, drawn as a smooth curve. The area above the 50 °F base is shaded and adds up to 7.5 growing degree days." style="position: relative; height: 200px; border-radius: 4px; background: #F4F6F3">
+<div style="position: absolute; top: 0; bottom: 0; left: 14px; right: 14px">
+<svg viewBox="0 0 240 100" preserveAspectRatio="none" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible">
+<path d="M47.02 60.87 L47.5 60.48 L50.0 58.44 L52.5 56.36 L55.0 54.26 L57.5 52.13 L60.0 50.0 L62.5 47.87 L65.0 45.74 L67.5 43.64 L70.0 41.56 L72.5 39.52 L75.0 37.52 L77.5 35.58 L80.0 33.7 L82.5 31.88 L85.0 30.15 L87.5 28.5 L90.0 26.94 L92.5 25.48 L95.0 24.13 L97.5 22.89 L100.0 21.76 L102.5 20.75 L105.0 19.87 L107.5 19.12 L110.0 18.5 L112.5 18.02 L115.0 17.67 L117.5 17.46 L120.0 17.39 L122.5 17.46 L125.0 17.67 L127.5 18.02 L130.0 18.5 L132.5 19.12 L135.0 19.87 L137.5 20.75 L140.0 21.76 L142.5 22.89 L145.0 24.13 L147.5 25.48 L150.0 26.94 L152.5 28.5 L155.0 30.15 L157.5 31.88 L160.0 33.7 L162.5 35.58 L165.0 37.52 L167.5 39.52 L170.0 41.56 L172.5 43.64 L175.0 45.74 L177.5 47.87 L180.0 50.0 L182.5 52.13 L185.0 54.26 L187.5 56.36 L190.0 58.44 L192.5 60.48 L192.98 60.87 L47.02 60.87 Z" fill="#BFD6D6"></path>
+<line x1="0" y1="60.87" x2="240" y2="60.87" stroke="#13272D" stroke-width="1.5" vector-effect="non-scaling-stroke"></line>
+<path d="M0.0 82.61 L2.5 82.54 L5.0 82.33 L7.5 81.98 L10.0 81.5 L12.5 80.88 L15.0 80.13 L17.5 79.25 L20.0 78.24 L22.5 77.11 L25.0 75.87 L27.5 74.52 L30.0 73.06 L32.5 71.5 L35.0 69.85 L37.5 68.12 L40.0 66.3 L42.5 64.42 L45.0 62.48 L47.5 60.48 L50.0 58.44 L52.5 56.36 L55.0 54.26 L57.5 52.13 L60.0 50.0 L62.5 47.87 L65.0 45.74 L67.5 43.64 L70.0 41.56 L72.5 39.52 L75.0 37.52 L77.5 35.58 L80.0 33.7 L82.5 31.88 L85.0 30.15 L87.5 28.5 L90.0 26.94 L92.5 25.48 L95.0 24.13 L97.5 22.89 L100.0 21.76 L102.5 20.75 L105.0 19.87 L107.5 19.12 L110.0 18.5 L112.5 18.02 L115.0 17.67 L117.5 17.46 L120.0 17.39 L122.5 17.46 L125.0 17.67 L127.5 18.02 L130.0 18.5 L132.5 19.12 L135.0 19.87 L137.5 20.75 L140.0 21.76 L142.5 22.89 L145.0 24.13 L147.5 25.48 L150.0 26.94 L152.5 28.5 L155.0 30.15 L157.5 31.88 L160.0 33.7 L162.5 35.58 L165.0 37.52 L167.5 39.52 L170.0 41.56 L172.5 43.64 L175.0 45.74 L177.5 47.87 L180.0 50.0 L182.5 52.13 L185.0 54.26 L187.5 56.36 L190.0 58.44 L192.5 60.48 L195.0 62.48 L197.5 64.42 L200.0 66.3 L202.5 68.12 L205.0 69.85 L207.5 71.5 L210.0 73.06 L212.5 74.52 L215.0 75.87 L217.5 77.11 L220.0 78.24 L222.5 79.25 L225.0 80.13 L227.5 80.88 L230.0 81.5 L232.5 81.98 L235.0 82.33 L237.5 82.54 L240.0 82.61" fill="none" stroke="#184453" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>
+</svg>
+<span aria-hidden="true" style="position: absolute; left: 50%; top: 17.39%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #184453"></span>
+<span aria-hidden="true" style="position: absolute; left: 0; top: 82.61%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #184453"></span>
+<span aria-hidden="true" style="position: absolute; left: 50%; top: 17.39%; transform: translate(-50%, calc(-100% - 7px)); font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; line-height: 16px; color: #13272D; white-space: nowrap">High 70 °F</span>
+<span aria-hidden="true" style="position: absolute; left: 0; top: 82.61%; transform: translate(-4px, 8px); font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; line-height: 16px; color: #13272D; white-space: nowrap">Low 40 °F</span>
+<span aria-hidden="true" style="position: absolute; left: 50%; top: 60.87%; transform: translate(-50%, 5px); font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; line-height: 16px; color: #13272D; white-space: nowrap">Base 50 °F</span>
+<span aria-hidden="true" style="position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font-family: Besley, Georgia, serif; font-size: 19px; font-weight: 600; line-height: 1.1; color: #103440; white-space: nowrap">7.5 GDD</span>
+</div>
+</div>
+<figcaption style="margin: 0; font-size: 13px; line-height: 1.45; color: #4B6066">Example day: low 40 °F, high 70 °F, base 50 °F. The shaded area is the day's warmth above the base.</figcaption>
+</figure>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">Draws a smooth curve through the day's low and high and adds up only the warmth above the base. On a day with a cold night and a warm afternoon, the warm hours still count.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Good for:</strong> timing insects and diseases. NEWA uses it in all of its apple pest and disease models that run on degree days.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Keep in mind:</strong> sites that use the average method can show lower totals than ours for the same days.</p>
+<div style="margin-top: auto; padding-top: 12px; border-top: 1px solid #D2DBD7; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45">
+<a href="https://newa.cornell.edu/about-degree-days" target="_blank" rel="noopener" style="align-self: flex-start; font-weight: 500; text-decoration-color: #BF2F6A; text-decoration-thickness: 2px; text-underline-offset: 0.2em">Read more: NEWA, About degree days</a>
+<span style="color: #4B6066">Original study: <a href="https://doi.org/10.2307/1933912" target="_blank" rel="noopener" style="color: #4B6066">Baskerville and Emin (1969)</a></span>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #D2DBD7; border-radius: 6px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<h4 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 21px; line-height: 1.25">Growing degree days, average method</h4>
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 6px">
+<div role="img" aria-label="The same example day by the average method: the high of 70 °F and the low of 40 °F average to 55 °F, which is 5 degrees above the 50 °F base, so the day adds 5 growing degree days." style="position: relative; height: 200px; border-radius: 4px; background: #F4F6F3">
+<div style="position: absolute; top: 0; bottom: 0; left: 14px; right: 14px">
+<svg viewBox="0 0 240 100" preserveAspectRatio="none" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible">
+<rect x="0" y="50" width="240" height="10.87" fill="#BFD6D6"></rect>
+<line x1="0" y1="60.87" x2="240" y2="60.87" stroke="#13272D" stroke-width="1.5" vector-effect="non-scaling-stroke"></line>
+<line x1="0" y1="50" x2="240" y2="50" stroke="#184453" stroke-width="2.5" vector-effect="non-scaling-stroke"></line>
+</svg>
+<span aria-hidden="true" style="position: absolute; left: 50%; top: 17.39%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #184453"></span>
+<span aria-hidden="true" style="position: absolute; left: 0; top: 82.61%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #184453"></span>
+<span aria-hidden="true" style="position: absolute; left: 50%; top: 17.39%; transform: translate(-50%, calc(-100% - 7px)); font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; line-height: 16px; color: #13272D; white-space: nowrap">High 70 °F</span>
+<span aria-hidden="true" style="position: absolute; left: 0; top: 82.61%; transform: translate(-4px, 8px); font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; line-height: 16px; color: #13272D; white-space: nowrap">Low 40 °F</span>
+<span aria-hidden="true" style="position: absolute; right: 0; top: 50%; transform: translateY(calc(-100% - 5px)); font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; line-height: 16px; color: #13272D; white-space: nowrap">Average 55 °F</span>
+<span aria-hidden="true" style="position: absolute; left: 50%; top: 60.87%; transform: translate(-50%, 5px); font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; line-height: 16px; color: #13272D; white-space: nowrap">Base 50 °F</span>
+<span aria-hidden="true" style="position: absolute; left: 50%; top: 55.43%; transform: translate(-50%, -50%); font-family: Besley, Georgia, serif; font-size: 13.5px; font-weight: 600; line-height: 1; color: #103440; white-space: nowrap">5 GDD</span>
+</div>
+</div>
+<figcaption style="margin: 0; font-size: 13px; line-height: 1.45; color: #4B6066">Same example day. Only the high and low are used: their average, 55 °F, is 5 degrees above the base.</figcaption>
+</figure>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">Averages the day's high and low, then subtracts the base. It is easy to do by hand, but it misses warmth on days with cold nights: this example day scores 5 here and 7.5 with the sine method.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Good for:</strong> comparing with guides and older records that use the average.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Keep in mind:</strong> if the average is below the base, the day scores zero, even after a warm afternoon.</p>
+<div style="margin-top: auto; padding-top: 12px; border-top: 1px solid #D2DBD7; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45">
+<a href="https://weather.cfaes.osu.edu/gdd/glossary.asp" target="_blank" rel="noopener" style="align-self: flex-start; font-weight: 500; text-decoration-color: #BF2F6A; text-decoration-thickness: 2px; text-underline-offset: 0.2em">Read more: Ohio State University, growing degree days glossary</a>
+</div>
+</div>
+
+</div>
+
+<div class="gt-two" style="align-items: start">
+
+<div style="background: #FFFFFF; border: 1px solid #D2DBD7; border-radius: 6px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<h4 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 21px; line-height: 1.25">Growing degree hours</h4>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div role="img" aria-label="Growing degree hours credit per hour by temperature: none at 39 °F and below, rising to the most at 77 °F, then falling to none at about 97 °F." style="position: relative; height: 18px; border-radius: 3px; background: linear-gradient(to right, #E8EDE9 0%, #E8EDE9 11.11%, #E7ECE8 12.5%, #E5EBE7 13.89%, #E3E9E5 15.28%, #E0E6E3 16.67%, #DCE3E0 18.06%, #D8E0DD 19.44%, #D3DCDA 20.83%, #CDD7D6 22.22%, #C7D2D1 23.61%, #C1CDCD 25%, #BAC8C8 26.39%, #B2C2C2 27.78%, #ABBBBD 29.17%, #A3B5B7 30.56%, #9AAEB1 31.94%, #92A7AB 33.33%, #89A0A5 34.72%, #81999F 36.11%, #789298 37.5%, #708B92 38.89%, #67848C 40.28%, #5F7E86 41.67%, #577780 43.06%, #4F717B 44.44%, #486B75 45.83%, #416570 47.22%, #3A606B 48.61%, #345B67 50%, #2E5663 51.39%, #29525F 52.78%, #254E5C 54.17%, #214B59 55.56%, #1E4957 56.94%, #1B4755 58.33%, #194554 59.72%, #184453 61.11%, #184453 62.5%, #28515F 63.89%, #395F6B 65.28%, #496C76 66.67%, #597982 68.06%, #68858D 69.44%, #779198 70.83%, #869DA2 72.22%, #93A8AC 73.61%, #A0B3B5 75%, #ACBCBE 76.39%, #B7C5C6 77.78%, #C1CECD 79.17%, #CAD5D4 80.56%, #D2DBD9 81.94%, #D9E1DE 83.33%, #DFE5E2 84.72%, #E3E9E5 86.11%, #E6EBE7 87.5%, #E8EDE9 88.89%, #E8EDE9 100%); overflow: hidden"><span style="position: absolute; inset: 0; border: 1px solid #8FA39F; border-radius: 3px"></span></div>
+<div aria-hidden="true" style="position: relative; height: 16px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; line-height: 16px; color: #4B6066"><span style="position: absolute; left: 10%; transform: translateX(-50%); white-space: nowrap">39 °F</span><span style="position: absolute; left: 62.5%; transform: translateX(-50%); white-space: nowrap">77 °F</span><span style="position: absolute; left: 90%; transform: translateX(-50%); white-space: nowrap">97 °F</span></div>
+<p style="margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: #4B6066">Shading shows heat credit per hour. This strip runs from 32 °F to 104 °F.</p>
+</div>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">Counts warmth hour by hour on a curve. Credit starts above 39 °F, peaks at 77 °F and falls again in hotter hours, down to none at about 97 °F.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Good for:</strong> fruit trees in spring. UC Davis uses it to forecast peach, plum and nectarine harvest from the first 30 days after bloom.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">Keep in mind:</strong> it has its own unit, so compare it only with targets given in growing degree hours.</p>
+<div style="margin-top: auto; padding-top: 12px; border-top: 1px solid #D2DBD7; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45">
+<a href="https://fruitsandnuts.ucdavis.edu/node/6436" target="_blank" rel="noopener" style="align-self: flex-start; font-weight: 500; text-decoration-color: #BF2F6A; text-decoration-thickness: 2px; text-underline-offset: 0.2em">Read more: UC Davis Fruit and Nut Center, About growing degree hours and predicting harvest date</a>
+<span style="color: #4B6066">Original study: <a href="https://doi.org/10.17660/ActaHortic.1986.184.7" target="_blank" rel="noopener" style="color: #4B6066">Anderson, Richardson and Kesner (1986)</a></span>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #D2DBD7; border-radius: 6px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<h4 style="margin: 0; font-family: Besley, Georgia, serif; font-weight: 600; font-size: 21px; line-height: 1.25">Base temperatures in other models</h4>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">Each crop and pest starts developing at its own temperature, so its model uses its own base. These are the bases NEWA uses.</p>
+<table class="gt-bases" style="width: 100%; font-size: 14.5px; line-height: 1.45">
+<thead><tr><th scope="col" style="width: 30%; text-align: left; padding: 6px 12px 8px 0; border-bottom: 2px solid #13272D; font-weight: 600">Base</th><th scope="col" style="width: 70%; text-align: left; padding: 6px 0 8px 12px; border-bottom: 2px solid #13272D; font-weight: 600">Used for</th></tr></thead>
+<tbody>
+<tr><th scope="row" style="text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid #D2DBD7; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; font-weight: 500; white-space: nowrap">32 °F</th><td style="padding: 7px 0 7px 12px; border-bottom: 1px solid #D2DBD7">Apple scab ascospore maturity</td></tr>
+<tr><th scope="row" style="text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid #D2DBD7; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; font-weight: 500; white-space: nowrap">39 °F</th><td style="padding: 7px 0 7px 12px; border-bottom: 1px solid #D2DBD7">Seed corn maggot</td></tr>
+<tr><th scope="row" style="text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid #D2DBD7; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; font-weight: 500; white-space: nowrap">39.2 °F (4 °C)</th><td style="padding: 7px 0 7px 12px; border-bottom: 1px solid #D2DBD7">Cabbage maggot</td></tr>
+<tr><th scope="row" style="text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid #D2DBD7; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; font-weight: 500; white-space: nowrap">40 °F</th><td style="padding: 7px 0 7px 12px; border-bottom: 1px solid #D2DBD7">Onion maggot</td></tr>
+<tr><th scope="row" style="text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid #D2DBD7; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; font-weight: 500; white-space: nowrap">41 °F</th><td style="padding: 7px 0 7px 12px; border-bottom: 1px solid #D2DBD7">Alfalfa and other legumes</td></tr>
+<tr><th scope="row" style="text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid #D2DBD7; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; font-weight: 500; white-space: nowrap">43 °F</th><td style="padding: 7px 0 7px 12px; border-bottom: 1px solid #D2DBD7">Obliquebanded leafroller, spotted tentiform leafminer</td></tr>
+<tr><th scope="row" style="text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid #D2DBD7; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; font-weight: 500; white-space: nowrap">45 °F</th><td style="padding: 7px 0 7px 12px; border-bottom: 1px solid #D2DBD7">Oriental fruit moth</td></tr>
+<tr><th scope="row" style="text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid #D2DBD7; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; font-weight: 500; white-space: nowrap">47.14 °F</th><td style="padding: 7px 0 7px 12px; border-bottom: 1px solid #D2DBD7">Grape berry moth</td></tr>
+<tr><th scope="row" style="text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid #D2DBD7; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; font-weight: 500; white-space: nowrap">48 °F</th><td style="padding: 7px 0 7px 12px; border-bottom: 1px solid #D2DBD7">Alfalfa weevil</td></tr>
+<tr><th scope="row" style="text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid #D2DBD7; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; font-weight: 500; white-space: nowrap">50 °F</th><td style="padding: 7px 0 7px 12px; border-bottom: 1px solid #D2DBD7">Codling moth, plum curculio, apple maggot, San Jose scale, blueberry maggot</td></tr>
+<tr><th scope="row" style="text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid #D2DBD7; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; font-weight: 500; white-space: nowrap">55 °F</th><td style="padding: 7px 0 7px 12px; border-bottom: 1px solid #D2DBD7">Fire blight shoot blight symptoms</td></tr>
+<tr><th scope="row" style="text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid #D2DBD7; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; font-weight: 500; white-space: nowrap">57.7 °F (14.3 °C)</th><td style="padding: 7px 0 7px 12px; border-bottom: 1px solid #D2DBD7">Brown marmorated stink bug</td></tr>
+<tr><th scope="row" style="text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid #D2DBD7; font-family: 'IBM Plex Mono', monospace; font-size: 13.5px; font-weight: 500; white-space: nowrap">86/50 °F</th><td style="padding: 7px 0 7px 12px; border-bottom: 1px solid #D2DBD7">Corn development</td></tr>
+</tbody>
+</table>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B6066"><strong style="font-weight: 600; color: #13272D">The 86/50 corn method:</strong> highs above 86 °F count as 86 and lows below 50 °F count as 50 before the day is averaged.</p>
+<div style="margin-top: auto; padding-top: 12px; border-top: 1px solid #D2DBD7; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45">
+<a href="https://newa.cornell.edu/about-degree-days" target="_blank" rel="noopener" style="align-self: flex-start; font-weight: 500; text-decoration-color: #BF2F6A; text-decoration-thickness: 2px; text-underline-offset: 0.2em">Read more: NEWA, About degree days</a>
+<span style="color: #4B6066">Corn method: <a href="https://cpc.ncep.noaa.gov/products/analysis_monitoring/cdus/degree_days/gdd.shtml" target="_blank" rel="noopener" style="color: #4B6066">NOAA Climate Prediction Center</a></span>
+</div>
+</div>
+
+</div>
+</div>
+
+</div>
+</section>
+
+<footer class="site-foot" style="flex: 1 0 auto; background: #103440; color: #AEC6C8; font-size: 15px; line-height: 1.55; border-top: 3px solid #2C6375">
+<div class="gt-foot" style="max-width: 1152px; margin: 0 auto; padding: 40px 24px; box-sizing: border-box">
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<img src="assets/logo-gray.png" alt="" style="height: 54px; width: auto; align-self: flex-start; margin-bottom: 10px; display: block">
+<strong style="font-family: Besley, Georgia, serif; font-weight: 600; font-size: 18px; line-height: 1.3; color: #EFF5F2">Villouta Lab</strong>
+<span>Controlled Environment Agriculture</span>
+<a href="https://web.uri.edu/pse/" style="color: #AEC6C8; text-decoration-color: #FF93B9">Department of Plant Sciences and Entomology</a>
+<span>University of Rhode Island</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #AEC6C8; margin-bottom: 4px">Find us</span>
+<span>Lab: URI greenhouses, 6 Greenhouse Road</span>
+<span>Office: Woodward Hall, Room 235</span>
+<span>Kingston, RI 02881</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #AEC6C8; margin-bottom: 4px">Reach us</span>
+<span>camilo.villouta@uri.edu</span>
+<span>401-874-4538</span>
+<a href="https://villoutalab.com/#contact" style="color: #AEC6C8; text-decoration-color: #FF93B9">Contact page</a>
+</div>
+</div>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>
