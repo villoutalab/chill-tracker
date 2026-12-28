@@ -453,6 +453,24 @@ with sync_playwright() as pw:
     print("   methods page: h2 count", page.locator("article h2").count(), "| cite section:", page.locator("#cite").count())
     ctx.close()
 
+    # ---- numbers that are no longer renewed: the page has to notice by itself
+    import datetime
+    ran = datetime.datetime.fromisoformat(json.load(open(os.path.join(site, "data", "stations.json")))["updated"].replace("Z", "+00:00"))
+    for hours, tag in ((30, "a day later"), (60, "two and a half days later")):
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        page = ctx.new_page(); watch(page, "old numbers")
+        page.clock.set_fixed_time(ran + datetime.timedelta(hours=hours))
+        page.goto(base + "index.html"); page.wait_for_function("!document.getElementById('panel').hidden", timeout=8000)
+        shown, status = page.is_visible("#old-note"), page.inner_text("#status")
+        print(f"   numbers read {tag}: notice {'shown' if shown else 'not shown'} | status: {status}")
+        if shown != (hours > 48) or ("Not updated since" in status) != (hours > 48):
+            problems.append(f"[old numbers] {tag} the notice is {'shown' if shown else 'missing'}; status: {status}")
+        if shown:
+            print("      ", page.inner_text("#old-note"))
+            page.evaluate("document.getElementById('old-note').scrollIntoView({block: 'center'})"); page.wait_for_timeout(200)
+            page.screenshot(path=f"{shots}/14-phone-old-numbers.png")
+        ctx.close()
+
     # ---- the download buttons, in every view
     if os.path.isdir(os.path.join(site, "data", "seasons")):
         ctx = browser.new_context(viewport={"width": 1280, "height": 900}, device_scale_factor=1)

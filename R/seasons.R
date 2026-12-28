@@ -105,11 +105,11 @@ align_season <- function(dates, values, family) {
 # Percentiles across seasons for every day. `mat` has one row per day key and
 # one column per season. A day needs at least `min_seasons` values.
 normals_from <- function(mat, min_seasons = 10) {
-  q <- function(p) apply(mat, 1, function(v) {
+  q <- apply(mat, 1, function(v) {
     v <- v[!is.na(v)]
-    if (length(v) < min_seasons) NA_real_ else unname(stats::quantile(v, p, type = 7))
+    if (length(v) < min_seasons) rep(NA_real_, 3) else stats::quantile(v, c(0.10, 0.50, 0.90), type = 7, names = FALSE)
   })
-  data.frame(p10 = q(0.10), p50 = q(0.50), p90 = q(0.90))
+  data.frame(p10 = q[1, ], p50 = q[2, ], p90 = q[3, ])
 }
 
 # Days ahead of (+) or behind (-) normal: how far today's total sits from the

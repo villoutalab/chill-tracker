@@ -311,3 +311,47 @@ test_that("a daily station that misses a few reports is behind, not silent", {
   expect_equal(station_status(hourly, as.Date("2026-12-23"), last, none)$level, "amber")
   expect_equal(station_status(hourly, as.Date("2026-12-22"), last, none), list(level = "grey", text = "No complete day since Dec 22"))
 })
+
+test_that("long gaps at a daily station follow the neighbours, short ones a straight line", {
+  ref <- 40 + 10 * sin(seq_len(60) / 3); ref[30:33] <- 62                # a warm spell at the neighbours
+  x <- ref - 4                                                         # this station runs 4 F colder
+  two <- x; two[10:11] <- NA
+  expect_equal(fill_days(two, ref)[10:11], x[9] + (x[12] - x[9]) * (1:2) / 3)      # as before
+  gap <- x; gap[28:36] <- NA
+  expect_equal(fill_days(gap, ref), x)                                  # the warm spell is there
+  expect_lt(max(fill_days(gap)[28:36]), 55)                             # a straight line would lose it
+  hole <- ref; hole[31] <- NA
+  f <- fill_days(gap, hole); expect_false(anyNA(f)); expect_equal(f[31], 58)       # the neighbours miss a day too
+  expect_equal(fill_days(gap, rep(NA_real_, 60)), fill_days(gap))        # no neighbours: a straight line
+  expect_equal(fill_days(x, ref), x)
+})
+
+test_that("a missing year file is only taken for 'no data yet' when it is the newest", {
+  gone <- function(...) stop(structure(class = c("http_not_found", "error", "condition"), list(message = "HTTP 404", call = NULL)))
+  row <- function(y) sprintf("99999 %d0105 0600 %d0105 0100 3 -71.54 41.49 1.0 1.1 1.5 0.5 0.0", y, y)
+  e <- environment(fetch_uscrn); real <- get("http_get", envir = e); on.exit(assign("http_get", real, envir = e))
+  assign("http_get", function(url, ...) if (grepl("/2027/", url)) gone() else row(2026), envir = e)
+  expect_equal(nrow(fetch_uscrn("X", 2026:2027)), 1)                     # early January: the 2027 file is not there yet
+  assign("http_get", function(url, ...) if (grepl("/2026/", url)) gone() else row(2027), envir = e)
+  expect_error(fetch_uscrn("X", 2026:2027))                              # last year's file cannot be gone: a failure
+  assign("http_get", function(url, ...) stop("Timeout was reached"), envir = e)
+  expect_error(fetch_uscrn("X", 2027))                                   # a stalled server is never "no data"
+})
+
+test_that("a finished season goes on file after two weeks, a late station gets more time", {
+  st2 <- data.frame(id = c("good", "late", "gone", "down"), kind = "hourly", lat = 41.5, stringsAsFactors = FALSE)
+  days <- seq(as.Date("2026-09-01"), as.Date("2027-04-30"), by = "day")
+  made <- function(n, filled = 0) list(totals = data.frame(date = days[seq_len(n)], cp = seq_len(n) / 2), pct_filled = filled, note = "")
+  e <- environment(file_season); real <- get("station_season", envir = e); on.exit(assign("station_season", real, envir = e))
+  assign("station_season", function(st_row, r, family, label, upto) switch(st_row$id, good = made(242), late = made(230), gone = NULL, down = made(242)), envir = e)
+  empty <- list(tables = list(), seasons = read_season_table(tempfile()))
+  cs <- list(res = list(good = 1, late = 1, gone = 1, down = 1), failed = "down", shaky = character(0))
+  at <- function(day, store = empty) file_season(store, st2, cs, "chill", "2026-27", as.Date(day))
+  expect_equal(nrow(at("2027-05-13")$seasons), 0)                        # too early for anyone
+  s <- at("2027-05-14"); expect_equal(s$seasons$id, "good"); expect_true(s$seasons$usable)
+  s <- at("2027-06-13", s); expect_equal(s$seasons$id, "good")            # still waiting for the late one
+  s <- at("2027-06-14", s); expect_equal(sort(s$seasons$id), c("gone", "good", "late"))
+  expect_false(s$seasons$usable[s$seasons$id == "late"]); expect_equal(s$seasons$days[s$seasons$id == "gone"], 0)
+  expect_equal(unfiled(s, st2, "chill", "2026-27"), "down")               # a failed download is asked again
+  cs$shaky <- "good"; expect_equal(nrow(at("2027-05-20")$seasons), 0)     # without its backup sensor: wait
+})

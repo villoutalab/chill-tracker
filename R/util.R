@@ -46,7 +46,7 @@ est_today <- function(now = Sys.time()) as.Date(as.POSIXct(now, tz = "UTC") + ES
 http_get <- function(url, tries = getOption("chill.tries", 5), pause = getOption("chill.pause", 10),
                      timeout = getOption("chill.timeout", 180), post_json = NULL) {
   last <- "no attempt"
-  throttled <- FALSE
+  throttled <- FALSE; status <- NA_integer_
   for (i in seq_len(tries)) {
     h <- curl::new_handle()
     curl::handle_setopt(h, timeout = timeout, connecttimeout = 30, followlocation = TRUE, useragent = USER_AGENT)
@@ -56,6 +56,7 @@ http_get <- function(url, tries = getOption("chill.tries", 5), pause = getOption
     }
     res <- tryCatch(curl::curl_fetch_memory(url, handle = h), error = function(e) e)
     asked <- 0
+    status <- if (inherits(res, "error")) NA_integer_ else res$status_code
     if (inherits(res, "error")) {
       last <- gsub("[\r\n]+", " ", conditionMessage(res))
     } else if (res$status_code == 200) {
@@ -77,7 +78,9 @@ http_get <- function(url, tries = getOption("chill.tries", 5), pause = getOption
       Sys.sleep(wait)
     }
   }
-  stop("Download failed after ", i, " tries (", last, "): ", substr(url, 1, 200), call. = FALSE)
+  # "not found" (404) can be told apart from every other failure: tryCatch(..., http_not_found = )
+  stop(structure(class = c(if (identical(as.integer(status), 404L)) "http_not_found", "error", "condition"),
+                 list(message = paste0("Download failed after ", i, " tries (", last, "): ", substr(url, 1, 200)), call = NULL)))
 }
 
 url_encode <- function(x) utils::URLencode(x, reserved = TRUE)

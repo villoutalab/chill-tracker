@@ -29,15 +29,16 @@ neighbour_order <- function(st, id) {
 # Downloads for a span of EST days
 # ---------------------------------------------------------------------------
 
-# Returns list(grid, raw, extra, notes, failed):
+# Returns list(grid, raw, extra, notes, failed, shaky):
 #   raw    named list, one numeric vector per hourly station on `grid` (NA = no report)
 #   extra  for USCRN stations: hour_max, hour_min, backup, t_avg
 #   notes  character vector of things worth reporting
 #   failed ids of stations whose download failed (as opposed to: no data there)
+#   shaky  ids of stations that had to go without their backup sensor today
 collect_hourly <- function(st, first_day, last_day) {
   grid <- hour_grid(first_day, last_day)
   from <- grid[1] - 3600; to <- grid[length(grid)] + 1800
-  raw <- list(); extra <- list(); notes <- character(0); failed <- character(0)
+  raw <- list(); extra <- list(); notes <- character(0); failed <- character(0); shaky <- character(0)
   on_grid <- function(time, value) { out <- rep(NA_real_, length(grid)); p <- match(as.numeric(time), as.numeric(grid)); out[p[!is.na(p)]] <- value[!is.na(p)]; out }
 
   # every airport in one request (see fetch_iem)
@@ -64,7 +65,8 @@ collect_hourly <- function(st, first_day, last_day) {
         raw[[id]] <- on_grid(a$time, a$t_calc)
         ex <- list(hour_max = on_grid(a$time, a$t_max), hour_min = on_grid(a$time, a$t_min), t_avg = on_grid(a$time, a$t_avg))
         if (!is.na(st$backup_source_id[i])) {
-          b <- fetch_uscrn(st$backup_source_id[i], years)
+          b <- tryCatch(fetch_uscrn(st$backup_source_id[i], years), error = function(e) {
+            notes <<- c(notes, paste0(id, ": backup not reachable (", substr(conditionMessage(e), 1, 160), ")")); shaky <<- c(shaky, id); NULL })
           log_msg("  ", id, ": ", if (is.null(b)) 0 else sum(!is.na(b$t_calc)), " hours from the backup (", st$backup_source_id[i], ")")
           if (!is.null(b)) ex$backup <- on_grid(b$time, b$t_calc)
         }
@@ -83,7 +85,7 @@ collect_hourly <- function(st, first_day, last_day) {
     })
     if (!isTRUE(res) || is.null(raw[[id]])) raw[[id]] <- rep(NA_real_, length(grid))
   }
-  list(grid = grid, raw = raw, extra = extra, notes = notes, failed = failed)
+  list(grid = grid, raw = raw, extra = extra, notes = notes, failed = failed, shaky = shaky)
 }
 
 # ---------------------------------------------------------------------------
@@ -191,6 +193,33 @@ align_daily_highs <- function(d, ref = NULL, min_days = 15, margin = 1) {
   list(late = answer[match(month, months)], basis = "compared with neighbouring stations, month by month", months = tab)
 }
 
+# Missing days of a daily station. One or two in a row are bridged by a straight line. A longer gap would lose
+# every warm or cold spell in it that way (West Thompson Lake over Christmas 2026: no reports from Dec 24 on,
+# while its neighbours went past 60 F), so it follows the neighbours: their value of the day plus the usual
+# difference between this station and them on the measured days around the gap. Every filled day stays marked
+# as estimated.
+#   x      the station's highs or lows, one per day, NA where missing
+#   ref_x  the neighbours' values for the same days, NA where they have none
+fill_days <- function(x, ref_x = NULL, short = 2, around = 15, min_days = 5) {
+  n <- length(x)
+  if (!anyNA(x)) return(x)
+  if (!is.null(ref_x)) {
+    runs <- rle(is.na(x)); to <- cumsum(runs$lengths); from <- to - runs$lengths + 1
+    measured <- !is.na(x)
+    filled <- x
+    for (k in which(runs$values & runs$lengths > short)) {
+      idx <- from[k]:to[k]
+      near <- setdiff(max(1, from[k] - around):min(n, to[k] + around), idx)
+      near <- near[measured[near] & !is.na(ref_x[near])]
+      if (length(near) < min_days) next
+      filled[idx] <- ref_x[idx] + stats::median(x[near] - ref_x[near])
+    }
+    x <- filled
+  }
+  if (anyNA(x)) x <- stats::approx(seq_len(n), x, seq_len(n), rule = 2)$y
+  x
+}
+
 # Put highs and lows on the day they happened (see align_daily_highs).
 # Returns list(daily, obs_hour, morning, late_share, basis, months); daily has
 # date, tmax_f, tmin_f, estimated (TRUE where a value was interpolated).
@@ -212,16 +241,14 @@ shape_daily <- function(d, first_day, last_day, ref = NULL) {
   keep <- seq(min(which(have)), max(which(have)))
   out <- data.frame(date = days[keep], tmax_f = tmax[keep], tmin_f = tmin[keep], stringsAsFactors = FALSE)
   out$estimated <- is.na(out$tmax_f) | is.na(out$tmin_f)
-  for (v in c("tmax_f", "tmin_f")) {
-    if (anyNA(out[[v]])) out[[v]] <- stats::approx(seq_len(nrow(out)), out[[v]], seq_len(nrow(out)), rule = 2)$y
-  }
+  for (v in c("tmax_f", "tmin_f")) out[[v]] <- fill_days(out[[v]], if (is.null(ref[[v]])) NULL else ref[[v]][match(out$date, ref$date)])
   swap <- out$tmin_f > out$tmax_f            # can happen after moving the high back a day
   if (any(swap)) { m <- (out$tmin_f[swap] + out$tmax_f[swap]) / 2; out$tmin_f[swap] <- m; out$tmax_f[swap] <- m; out$estimated[swap] <- TRUE }
   c(list(daily = out), info)
 }
 
-# Daily highs to hold a daily station against: the median of the nearest
-# hourly stations' highs on their complete days. `res` holds the processed
+# Daily highs and lows to hold a daily station against: the median of the nearest
+# hourly stations' values on their complete days. `res` holds the processed
 # hourly stations (see compute_stations).
 daily_reference <- function(st, i, res, nearest = 3) {
   hourly <- which(st$kind == "hourly")
@@ -229,13 +256,13 @@ daily_reference <- function(st, i, res, nearest = 3) {
   for (j in hourly[order(dist_km(st$lat[i], st$lon[i], st$lat[hourly], st$lon[hourly]))]) {
     dd <- res[[st$id[j]]]$p$daily
     if (is.null(dd)) next
-    dd <- dd[dd$complete & !is.na(dd$tmax_c), ]
+    dd <- dd[dd$complete & !is.na(dd$tmax_c) & !is.na(dd$tmin_c), ]
     if (nrow(dd) < 30) next
-    parts[[length(parts) + 1]] <- data.frame(date = dd$date, tmax_f = c_to_f(dd$tmax_c))
+    parts[[length(parts) + 1]] <- data.frame(date = dd$date, tmax_f = c_to_f(dd$tmax_c), tmin_f = c_to_f(dd$tmin_c))
     if (length(parts) == nearest) break
   }
   if (!length(parts)) return(NULL)
-  stats::aggregate(tmax_f ~ date, data = do.call(rbind, parts), FUN = stats::median)
+  stats::aggregate(cbind(tmax_f, tmin_f) ~ date, data = do.call(rbind, parts), FUN = stats::median)
 }
 
 # Hourly curve rebuilt from the daily values (Linvill 1990), as a data frame

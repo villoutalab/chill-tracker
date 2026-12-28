@@ -73,7 +73,7 @@ North Foster and West Thompson Lake report one high and one low a day.
 - **Date of the high.** An observer who reads the thermometers in the morning writes down a high that was reached the afternoon before, so in the record it sits one day late. An evening reading does not have this problem. The record states the hour of reading, but that is not always right: North Foster was on file as read at 23:00 through October 31, 2026, while its highs already followed its neighbors a day late. So each month is decided from the data **(our choice)**: the record's highs are held against the median high of the three nearest hourly stations, on the same day and on the day before, and the better fit wins if it is better by at least 1 °F. A month that cannot be decided takes the answer of the nearest month that can. Where the high sits a day late it is moved back one day; the low stays.
 - **Growing degree days** use the reported high and low directly.
 - **Chill and growing degree hours** need hourly temperatures. They are rebuilt from the daily high and low with the idealized curve of Linvill (1990), as coded in `chillR::make_hourly_temps`, and are labeled as estimates.
-- A missing day is interpolated and counted as estimated.
+- One or two missing days in a row are bridged by a straight line. A longer gap follows the three nearest hourly stations: their high and low of the day, plus the usual difference between this station and them around the gap. Either way the day is counted as estimated.
 
 ## Normals and past years
 

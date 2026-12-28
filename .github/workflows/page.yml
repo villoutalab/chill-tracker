@@ -87,12 +87,12 @@ jobs:
         with:
           ref: site
       - name: Hand them to GitHub Pages
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           path: '.'
       - name: Publish
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
       - name: Read the public address back
         shell: bash
         env:

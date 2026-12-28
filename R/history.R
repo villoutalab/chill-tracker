@@ -86,8 +86,9 @@ load_store <- function(dir, st) {
   list(tables = tables, seasons = read_season_table(dir))
 }
 
-save_store <- function(dir, store) {
-  for (key in names(store$tables)) {
+# `only`: the tables to write (all of them by default); the shared table is always written.
+save_store <- function(dir, store, only = names(store$tables)) {
+  for (key in only) {
     parts <- regmatches(key, regexec("^(.*)_(chill|heat)$", key))[[1]]
     write_history(dir, parts[2], parts[3], store$tables[[key]])
   }

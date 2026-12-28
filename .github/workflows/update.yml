@@ -4,6 +4,17 @@
 # goes to runs.csv. From a working branch the same run is a rehearsal: its
 # results go to "site-preview" and nothing is recorded. The schedule only runs
 # from the main branch.
+#
+# The run looks after itself where it can:
+# - The tools are frozen: the system, R and every R package come in the versions
+#   of the dates below, so a new release cannot change a result or break a run.
+#   To move on, raise all three together on a working branch and look at the rehearsal.
+# - The reference packages get 15 minutes. If they are slow or missing, the run
+#   goes on without them and only the comparison with chillR is left out.
+# - A season that has ended goes on file by itself two weeks later: the run
+#   writes it to history/ and commits it with the run record.
+# - A run that fails publishes nothing; the page keeps the last good numbers, and
+#   says so when they are more than two days old. The next run tries again.
 name: update
 
 on:
@@ -27,14 +38,19 @@ concurrency:
   group: update
   cancel-in-progress: false
 
+env:
+  # every R package as it was on this day, ready-built for the system below
+  RSPM: https://packagemanager.posit.co/cran/__linux__/noble/2026-12-21
+
 jobs:
   update:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: r-lib/actions/setup-r@v2
         with:
+          r-version: '4.6.2'
           use-public-rspm: true
       - name: Install what the tracker itself needs
         uses: r-lib/actions/setup-r-dependencies@v2
@@ -49,6 +65,7 @@ jobs:
       - name: Install the reference packages (the run goes on without them)
         id: refs
         continue-on-error: true
+        timeout-minutes: 15
         uses: r-lib/actions/setup-r-dependencies@v2
         with:
           packages: |
@@ -102,6 +119,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           [ -f runs.csv ] || echo "finished_utc,event,code,result,data_through,hourly_stations_fresh" > runs.csv
           echo "$(date -u +%Y-%m-%dT%H:%M:%SZ),${GITHUB_EVENT_NAME},${GITHUB_SHA::7},${{ steps.update.outcome }},${through},${fresh}" >> runs.csv
-          git add runs.csv
-          git commit -q -m "Run record: ${{ steps.update.outcome }}, data through ${through:-none}" || exit 0
+          git add runs.csv history
+          extra=""; if ! git diff --cached --quiet -- history; then extra="; a finished season went on file"; fi
+          git commit -q -m "Run record: ${{ steps.update.outcome }}, data through ${through:-none}${extra}" || exit 0
           for i in 1 2 3; do git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && break || sleep 5; done

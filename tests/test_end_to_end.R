@@ -154,5 +154,21 @@ test_that("history build and daily update work end to end on synthetic weather",
   expect_equal(h4$last$season, "2026")                          # the season that ended in October is now the last one
   expect_null(h4$vs_normal_days$gdd50)                          # nothing has built up on either side: too early to say
   expect_equal(k4$chill$season, "2026-27"); expect_equal(length(k4$chill$dates), 123)    # the winter goes on: Sept 1 to Jan 1
+
+  # The end of the winter. On May 2 it is over and not on file yet: it must still be shown. On May 15 it goes on
+  # file by itself, on May 16 it is read from there with the same totals, and on Sept 2 it is "last winter".
+  station <- function(site) jsonlite::fromJSON(file.path(tmp, site, "data", "station", "kingston.json"), simplifyVector = FALSE)
+  go <- function(site, day) { u <- run_script("run_update.R", c(file.path(tmp, site), file.path(tmp, "history")), c("CHILL_MOCK=1", paste0("CHILL_TODAY=", day)))
+    expect_equal(u$status, 0L, info = paste(tail(u$out, 15), collapse = "\n")); station(site) }
+  has <- function() { x <- utils::read.csv(file.path(tmp, "history", "seasons.csv"), colClasses = "character"); x$id[x$family == "chill" & x$season == "2026-27"] }
+  c5 <- go("site5", "2027-05-02")$chill
+  expect_equal(c5$season, "2026-27"); expect_false(c5$in_progress); expect_false(c5$from_history)
+  expect_equal(c5$last_day, "2027-04-30"); expect_equal(length(c5$dates), 242); expect_length(has(), 0)
+  c6 <- go("site6", "2027-05-15")$chill
+  expect_false(c6$from_history); expect_true("kingston" %in% has())
+  c7 <- go("site7", "2027-05-16")$chill
+  expect_true(c7$from_history); expect_equal(unlist(c7$this$cp), unlist(c6$this$cp), tolerance = 0.0101); expect_equal(unlist(c7$dates), unlist(c6$dates))
+  c8 <- go("site8", "2027-09-02")$chill
+  expect_equal(c8$season, "2027-28"); expect_true(c8$in_progress); expect_equal(c8$last$season, "2026-27")
   unlink(tmp, recursive = TRUE)
 })

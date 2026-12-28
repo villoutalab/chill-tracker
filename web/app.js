@@ -11,6 +11,7 @@ var CFG = {
   hidden: ['quonset'],   // decided 2026-12-23: Quonset never had a usable season
   hideSilent: true,      // a station with no recent data stays off the map until it reports again
   dailyChill: ['cp'],    // at daily stations only chill portions are close enough to show (validation report, check 6)
+  oldAfterDays: 2,       // the page says so when the last update is older than this
   farMiles: 25,
   first: 'kingston'
 };
@@ -113,7 +114,7 @@ function stationFile(id) { return getJSON('station/' + id + '.json'); }
 // every past season of one model at one station, day by day; asked for only when a reader picks another year
 function seasonsFile(id, key) { return getJSON('seasons/' + id + '/' + key + '.json'); }
 
-var INDEX = null, LIST = [], BYID = {};
+var INDEX = null, LIST = [], BYID = {}, OLD = '';     // OLD: what the status line says when the files are no longer renewed
 // chillShow and heatShow: the season drawn as the main line; '' means the current one.
 // chillYear and heatYear: the season drawn against it; '' means the newest other one (last season, as a rule).
 var state = { sel: CFG.first, tab: null, view: 'season', cmp: 'providence', chillModel: 'cp', heatModel: 'gdd50', chillShow: '', heatShow: '', chillYear: '', heatYear: '', all: false };
@@ -188,7 +189,12 @@ function yearChoices(block, key) {
   });
   return out.reverse();
 }
+// is the season in `last` the one right before the season on show? (a station may have had no whole season then)
+function lastIsPrevious(block) { return !!block.last && +String(block.last.season).slice(0, 4) === +String(block.season).slice(0, 4) - 1; }
 function pastOf(block, season) { return (block.past || []).filter(function (p) { return p.season === season; })[0] || null; }
+// the season on show, in running text: "this winter" while it runs, by its years once it is over
+function shownName(block, fam) { return block.in_progress ? 'this ' + seasonWord(fam) : fam === 'chill' ? 'winter ' + block.season : 'the ' + block.season + ' season'; }
+// isLast: say "last winter", which is only clear while the winter on show is running
 function yearName(fam, season, isLast, cap) {
   if (fam === 'chill') return isLast ? (cap ? 'Last winter' : 'last winter') : (cap ? 'Winter ' : 'winter ') + season;
   return season + ' season';
@@ -253,7 +259,7 @@ function chartSeason(block, m, fam, other, main) {
   // pink is kept for the season in progress; a past season picked in its place is orange; the season compared with is dark teal
   var ink = main ? PAST_INK : NOW_INK, mainName = main ? yearName(fam, main.season, false) : '';
   var last = late ? [] : (other ? ptsOf(other.values, fam) : ptsLast(block, m.key, fam));
-  var otherName = other ? yearName(fam, other.season, false) : (fam === 'chill' ? 'last winter' : 'last season');
+  var otherName = other ? yearName(fam, other.season, false) : block.in_progress && lastIsPrevious(block) ? 'last ' + seasonWord(fam) : block.last ? yearName(fam, block.last.season, false) : 'the one before';
   var max = 0;
   cur.concat(last).forEach(function (p) { if (p[1] > max) max = p[1]; });
   if (nm) nm.p90.forEach(function (v) { if (v != null && v > max) max = v; });
@@ -291,7 +297,7 @@ function chartSeason(block, m, fam, other, main) {
   var lastAt = {}; last.forEach(function (p) { lastAt[p[0]] = p[1]; });
   return { svg: s, locate: byDay(f.x0, n, function (i) {
     var parts = [];
-    if (look[i] != null) parts.push(main ? mainName + ' ' + fmt(look[i], m.dec) : fmt(look[i], m.dec) + ' this ' + seasonWord(fam));
+    if (look[i] != null) parts.push(main ? mainName + ' ' + fmt(look[i], m.dec) : block.in_progress ? fmt(look[i], m.dec) + ' this ' + seasonWord(fam) : yearName(fam, block.season, false) + ' ' + fmt(look[i], m.dec));
     if (nm && nm.p50[i] != null) parts.push('normal ' + fmt(nm.p50[i], m.dec) + ' (' + fmt(nm.p10[i], m.dec) + ' to ' + fmt(nm.p90[i], m.dec) + ')');
     if (lastAt[i] != null) parts.push(otherName + ' ' + fmt(lastAt[i], m.dec));
     return dayOfKey(KEYS[fam][i]) + ': ' + (parts.length ? parts.join(' \u00B7 ') : 'no value');
@@ -381,7 +387,10 @@ function headlineSeason(block, m, fam) {
   if (vs == null) {
     if (lateStart(block, fam)) return 'Readings began ' + fmtDay(block.first_day) + ', so this ' + w + ' is not compared with normal';
     var endNormal = nm.p50[lastIndex(block, fam)];
-    if (now != null && endNormal > 0 && !block.in_progress) return seasonName(block, fam) + ' ended ' + fmt(Math.abs(now / endNormal - 1) * 100, 0) + '% ' + (now >= endNormal ? 'above' : 'below') + ' a normal ' + w;
+    if (now != null && endNormal > 0 && !block.in_progress) {
+      var pct = Math.round(Math.abs(now / endNormal - 1) * 100);
+      return seasonName(block, fam) + (pct === 0 ? ' ended right at a normal ' + w : ' ended ' + pct + '% ' + (now >= endNormal ? 'above' : 'below') + ' a normal ' + w);
+    }
     if (now == null) return 'No value for this ' + w + ' yet';
     var whole = null;                                   // what a normal season adds up to: the last value of its curve
     for (var i = nm.p50.length - 1; i >= 0 && whole == null; i--) if (nm.p50[i] != null) whole = nm.p50[i];
@@ -540,8 +549,9 @@ function draw(st, file, file2, fam, curves) {
   var box = $('chart-box'), keys = $('keys'), note = $('view-note'), head = $('headline');
   $('readout').textContent = ''; note.hidden = true; note.textContent = '';
   $('dl-msg').hidden = true; $('dl-all-msg').hidden = true;      // a "saved" line belongs to the chart it was saved from
-  $('status').className = 'status ' + (file.status.level === 'ok' ? '' : file.status.level);
-  $('status-text').textContent = file.status.text;
+  var light = OLD && file.status.level === 'ok' ? { level: 'amber', text: OLD } : file.status;
+  $('status').className = 'status ' + (light.level === 'ok' ? '' : light.level);
+  $('status-text').textContent = light.text;
   var loc = 'https://www.google.com/maps/search/?api=1&query=' + file.lat + ',' + file.lon;
   var srcLine = function (f) { return esc(f.source.label) + ', ' + esc(f.station_name); };
   $('src').innerHTML = (state.view === 'compare' && file2 ? 'Sources: ' + srcLine(file) + '; ' + srcLine(file2) : 'Source: ' + srcLine(file)) +
@@ -551,7 +561,7 @@ function draw(st, file, file2, fam, curves) {
   if (!block || !block.dates || !block.dates.length) {
     $('all-dl').hidden = true; $('dl-all-msg').hidden = true;
     $('tiles').innerHTML = ''; box.innerHTML = ''; keys.innerHTML = '';
-    head.textContent = 'No ' + (fam === 'chill' ? 'winter chill' : 'heat') + ' numbers for this station this ' + w;
+    head.textContent = 'No ' + (fam === 'chill' ? 'winter chill' : 'heat') + ' numbers for this station ' + (INDEX[fam + '_in_progress'] ? 'yet this ' + w : fam === 'chill' ? 'for winter ' + INDEX.chill_season : 'for the ' + INDEX.heat_season + ' season');
     $('daily-note').hidden = true; $('all-box').hidden = true; $('method-note').hidden = true; $('yr-row').hidden = true;
     return;
   }
@@ -602,7 +612,7 @@ function draw(st, file, file2, fam, curves) {
     note.hidden = false;
     note.textContent = (fam === 'chill' ? 'Each bar is one winter, Sept 1 to Apr 30, labeled by the year it ended.' : 'Each bar is one season, Jan 1 to Oct 31.') +
       ' Only complete ' + w + 's are shown, so a station with a shorter or broken record shows fewer bars. Touch or point at a bar for its numbers.' +
-      (yearChoices(block, m.key).length > 1 && !lateStart(block, fam) ? ' To draw one of them against ' + (fam === 'chill' ? 'this winter' : 'the ' + block.season + ' season') + ', or two of them against each other, go to This season and use the Season and Compare with menus.' : '');
+      (yearChoices(block, m.key).length > 1 && !lateStart(block, fam) ? ' To draw one of them against ' + (fam === 'chill' ? shownName(block, fam) : 'the ' + block.season + ' season') + ', or two of them against each other, go to This season and use the Season and Compare with menus.' : '');
   } else {
     var late = lateStart(block, fam), nm = late ? null : normalOf(block, m.key);
     // Two seasons are drawn: the main one (this season, unless the reader picks a past one) and one to hold it
@@ -629,13 +639,13 @@ function draw(st, file, file2, fam, curves) {
     } else if (!mainName && otherName === lastName && wantYear) { state[fam + 'Year'] = ''; saveState(); }    // the plain view needs no file next time
     var ssel = $('show'), ysel = $('yr');
     $('yr-row').hidden = choices.length < 2;
-    ssel.innerHTML = '<option value="">' + esc(fam === 'chill' ? 'This winter (' + block.season + ')' : block.in_progress ? 'This season (' + block.season + ')' : block.season + ' season') + '</option>' +
+    ssel.innerHTML = '<option value="">' + esc(block.in_progress ? 'This ' + w + ' (' + block.season + ')' : yearName(fam, block.season, false, true)) + '</option>' +
       choices.map(function (p) { return '<option value="' + esc(p.season) + '">' + esc(yearName(fam, p.season, false, true)) + '</option>'; }).join('');
     ssel.value = mainName;
     ysel.innerHTML = rest.map(function (p) {
       var isLast = p.season === lastName;
       // "last season" is only said while the season on show is running: in November the 2026 season is over, and "last season" could mean either
-      var label = fam === 'chill' ? yearName(fam, p.season, isLast, true) + (isLast ? ' (' + p.season + ')' : '') : isLast && block.in_progress ? 'Last season (' + p.season + ')' : p.season + ' season';
+      var label = isLast && block.in_progress && lastIsPrevious(block) ? 'Last ' + w + ' (' + p.season + ')' : yearName(fam, p.season, false, true);
       return '<option value="' + esc(p.season) + '">' + esc(label) + '</option>';
     }).join('');
     ysel.value = otherName;
@@ -647,7 +657,7 @@ function draw(st, file, file2, fam, curves) {
     box.innerHTML = c.svg; attachReadout(box, c);
     keys.className = 'keys';
     // each drawn season with its own numbers: a past one at its end, and by today's date beside the season in progress
-    var solid = '<span>' + swLine(NOW_INK) + (fam === 'chill' ? 'This winter' : esc(block.season) + ' season') + ': ' + nowText + '</span>', dashed = '';
+    var solid = '<span>' + swLine(NOW_INK) + (fam === 'chill' && block.in_progress ? 'This winter' : esc(yearName(fam, block.season, false, true))) + ': ' + nowText + '</span>', dashed = '';
     if (mainName) {
       var pm = pastOf(block, mainName), mt = pm && pm.total ? pm.total[m.key] : null;
       solid = '<span>' + swLine(PAST_INK) + esc(yearName(fam, mainName, false, true)) + (mt != null ? ': ' + fmt(mt, m.dec) + ' ' + m.long + ' in all' : '') + '</span>';
@@ -656,15 +666,15 @@ function draw(st, file, file2, fam, curves) {
       var po = pastOf(block, otherName), nums = [];
       if (!mainName && po && block.in_progress && po.todate && po.todate[m.key] != null) nums.push(fmt(po.todate[m.key], m.dec) + ' by ' + fmtDay(block.last_day));
       if (po && po.total && po.total[m.key] != null) nums.push(fmt(po.total[m.key], m.dec) + ' in all');
-      dashed = '<span>' + swLine(CMP_INK, true) + esc(yearName(fam, otherName, otherName === lastName && !mainName, true)) + (nums.length ? ': ' + nums.join(', ') : '') + '</span>';
+      dashed = '<span>' + swLine(CMP_INK, true) + esc(yearName(fam, otherName, otherName === lastName && !mainName && block.in_progress && lastIsPrevious(block), true)) + (nums.length ? ': ' + nums.join(', ') : '') + '</span>';
     }
     keys.innerHTML = solid + dashed +
       (nm ? '<span><span class="sw-band"></span>Normal range, last ' + block.normal.seasons + ' ' + w + 's</span><span><span class="sw-mid"></span>Middle of that range</span>' : '');
     var bits = [];
-    if (missed) bits.push('Past ' + w + 's could not be loaded, so ' + (fam === 'chill' ? 'this winter is drawn against last winter' : 'the ' + block.season + ' season is drawn against the last one') + '. Check your connection and pick again.');
+    if (missed) bits.push('Past ' + w + 's could not be loaded, so ' + (fam === 'chill' ? shownName(block, fam) + ' is drawn against ' + (block.in_progress ? 'last winter' : 'the one before') : 'the ' + block.season + ' season is drawn against the last one') + '. Check your connection and pick again.');
     if (late) bits.push('The count began ' + fmtDay(block.first_day) + ', when this station started reporting again, so last ' + w + ' and the normal range are not drawn.');
     if (m.low) bits.push('Counted from the lowest point of the season, the usual way to read this model where autumn is warm.');
-    if (fam === 'heat' && !block.in_progress) bits.push('The ' + block.season + ' season is over. This tab opens first from April to October.');
+    if (!block.in_progress) bits.push(fam === 'heat' ? 'The ' + block.season + ' season is over. The next count starts on Jan 1.' : 'Winter ' + block.season + ' is over. The next count starts on Sept 1.');
     if (bits.length) { note.hidden = false; note.textContent = bits.join(' '); }
   }
 
@@ -926,6 +936,11 @@ function start(saved) {
     BYID = {}; LIST.forEach(function (s) { BYID[s.id] = s; });
     if (!LIST.length) throw new Error('no stations');
     if (!BYID[state.sel]) state.sel = BYID[CFG.first] ? CFG.first : LIST[0].id;
+    // The files are renewed twice a day. When that stops, nothing in them can say so: the page has to notice by itself.
+    var ran = Date.parse(idx.updated), old = $('old-note');
+    OLD = !isNaN(ran) && Date.now() - ran > CFG.oldAfterDays * 864e5 ? 'Not updated since ' + fmtDay(idx.updated.slice(0, 10)) : '';
+    old.hidden = !OLD;
+    if (OLD) $('old-text').textContent = 'The daily update last ran on ' + fmtDay(idx.updated.slice(0, 10), true) + '. Everything below is right up to ' + fmtDay(idx.data_through) + ' and catches up by itself once the updates run again.';
     if (state.tab !== 'chill' && state.tab !== 'heat') {
       var month = +idx.data_through.slice(5, 7);
       state.tab = month >= 4 && month <= 10 ? 'heat' : 'chill';     // heat opens first from April to October

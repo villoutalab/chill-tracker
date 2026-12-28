@@ -42,7 +42,12 @@ season_block <- function(id, family, label, in_progress, cur, store) {
   prev <- seasons_before(store, id, family, label)
   prev <- prev[prev$days > 0, ]                         # seasons without data are not shown
   prev_usable <- prev[prev$usable, ]
-  last_label <- if (nrow(prev)) utils::tail(prev$season, 1) else character(0)
+  # "Last season" is the newest one that ran from start to end (give or take two weeks). A season that a station
+  # only joined or left on the way (North Foster's heat of 2026 begins on Sept 13) would be drawn as if it were whole.
+  first_of <- if (family == "chill") chill_season_start else heat_season_start
+  end_of <- if (family == "chill") chill_season_end else heat_season_end
+  whole <- vapply(seq_len(nrow(prev)), function(i) as.Date(prev$first[i]) <= first_of(prev$season[i]) + 15 && as.Date(prev$last[i]) >= end_of(prev$season[i]) - 15, TRUE)
+  last_label <- utils::tail(prev$season[whole], 1)
 
   this <- list(); last <- list(); normal <- list(); vs <- list()
   past <- lapply(seq_len(nrow(prev)), function(i) list(season = prev$season[i], usable = prev$usable[i], total = list(), todate = list()))
@@ -106,17 +111,18 @@ season_curves <- function(id, family, label, store) {
   out
 }
 
+# How many days behind counts as silent (grey: the page takes the station off the map). An hourly sensor with no
+# complete day for three days is down. A cooperative observer reads once a day and now and then skips a holiday
+# or a weekend: that station is behind, not gone, so it stays (amber) until it is over a week behind.
+silent_after <- function(kind) if (identical(as.character(kind), "daily")) 7L else 2L
+
 # Traffic light for a station.
 station_status <- function(st_row, data_through, last_day, blocks) {
   if (is.na(data_through)) return(list(level = "grey", text = "No data received"))
   lag <- as.integer(as.Date(last_day) - data_through)
   est <- any(vapply(blocks, function(b) !is.null(b) && isTRUE(b$in_progress) && isTRUE(b$estimated) && st_row$kind == "hourly", TRUE))
   notes <- unlist(lapply(blocks, function(b) if (!is.null(b) && nzchar(b$note)) b$note))
-  # How far behind counts as silent (grey: the page takes the station off the map). An hourly sensor with no
-  # complete day for three days is down. A cooperative observer reads once a day and now and then skips a
-  # holiday or a weekend: that station is behind, not gone, so it stays (amber) until it is over a week behind.
-  silent_after <- if (identical(as.character(st_row$kind), "daily")) 7L else 2L
-  if (lag > silent_after) return(list(level = "grey", text = paste0("No complete day since ", format(data_through, "%b %d"))))
+  if (lag > silent_after(st_row$kind)) return(list(level = "grey", text = paste0("No complete day since ", format(data_through, "%b %d"))))
   if (lag > 0) return(list(level = "amber", text = paste0("Latest complete day: ", format(data_through, "%b %d"))))
   if (est) return(list(level = "amber", text = "More than 5% of this season's hours were filled in"))
   if (length(notes)) return(list(level = "amber", text = paste0(toupper(substr(notes[1], 1, 1)), substring(notes[1], 2))))

@@ -35,7 +35,7 @@ compute_stations <- function(st, first_day, last_day, collect = collect_hourly, 
               if (!is.null(m)) paste0("; months a day late ", sum(m$late & m$decided), ", same day ", sum(!m$late & m$decided), ", undecided ", sum(!m$decided)))
     }
   }
-  list(res = res, grid = col$grid, notes = notes, failed = failed, first_day = first_day, last_day = last_day)
+  list(res = res, grid = col$grid, notes = notes, failed = failed, shaky = col$shaky, first_day = first_day, last_day = last_day)
 }
 
 # One station, one season. Returns NULL when the station has nothing for it.
@@ -151,13 +151,47 @@ judge_source_match <- function(sm) {
 }
 
 # ---------------------------------------------------------------------------
-# History build: every finished season in the span that the store lacks
+# Finished seasons: putting them on file
 # ---------------------------------------------------------------------------
+
+# A season goes on file two weeks after its last day, when late data are in. A
+# station whose record does not reach the last day by then (its sensor is
+# silent, its observer late) gets more time, because a gap can be filled once it
+# reports again. After that what is there is filed, or that there is nothing.
+GRACE_DAYS <- 14
+PATIENCE_DAYS <- 45
+
+# Stations that have no entry yet for this season.
+unfiled <- function(store, st, family, label)
+  setdiff(st$id, store$seasons$id[store$seasons$family == family & store$seasons$season == label])
+
+# File one finished season for every station that lacks it, from the stations
+# computed in `cs`. A failed download is not "no data": that station is asked
+# again at the next run.
+file_season <- function(store, st, cs, family, label, as_of, redo = FALSE) {
+  end <- if (family == "chill") chill_season_end(label) else heat_season_end(label)
+  waited <- as.integer(as.Date(as_of) - end)
+  if (waited < GRACE_DAYS) return(store)
+  todo <- if (redo) st$id else unfiled(store, st, family, label)
+  for (i in which(st$id %in% todo)) {
+    id <- st$id[i]
+    if (id %in% cs$failed) next
+    x <- station_season(st[i, ], cs$res[[id]], family, label, end)
+    whole <- !is.null(x) && max(x$totals$date) == end && !(id %in% cs$shaky)
+    if (!whole && waited < PATIENCE_DAYS) next
+    if (is.null(x)) { store <- store_absent(store, id, family, label); next }
+    if (isTRUE(x$pct_filled > TOO_INCOMPLETE)) {            # mostly estimates: not worth showing
+      store <- store_absent(store, id, family, label, sprintf("too incomplete (%.0f%% filled in)", x$pct_filled)); next
+    }
+    store <- store_season(store, id, family, label, x$totals, x$pct_filled, x$note)
+  }
+  store
+}
 
 # Seasons that are over on `as_of` (with a grace period for late data) and that
 # fall inside the block year: the chill season that ended that spring and the
 # heat season of that calendar year.
-finished_seasons_of_year <- function(year, as_of, grace = 14) {
+finished_seasons_of_year <- function(year, as_of, grace = GRACE_DAYS) {
   out <- list()
   c_label <- sprintf("%d-%02d", year - 1, year %% 100)
   if (chill_season_end(c_label) + grace <= as_of) out[[length(out) + 1]] <- list(family = "chill", label = c_label)
@@ -170,8 +204,7 @@ finished_seasons_of_year <- function(year, as_of, grace = 14) {
 build_history_year <- function(store, st, year, as_of, collect = collect_hourly, fetch_daily = fetch_acis_daily, redo = FALSE) {
   todo <- finished_seasons_of_year(year, as_of)
   if (!redo) {
-    have <- function(s) all(st$id %in% store$seasons$id[store$seasons$family == s$family & store$seasons$season == s$label])
-    todo <- Filter(function(s) !have(s), todo)
+    todo <- Filter(function(s) length(unfiled(store, st, s$family, s$label)) > 0, todo)
   }
   if (length(todo) == 0) return(store)
   first <- min(as.Date(vapply(todo, function(s) as.character(if (s$family == "chill") chill_season_start(s$label) else heat_season_start(s$label)), ""))) - 4
@@ -179,16 +212,19 @@ build_history_year <- function(store, st, year, as_of, collect = collect_hourly,
   log_msg("history: block ", year, " (", format(first), " to ", format(last), "), seasons: ", paste(vapply(todo, function(s) paste(s$family, s$label), ""), collapse = ", "))
   cs <- compute_stations(st, first, last, collect, fetch_daily)
   if (length(cs$failed)) log_msg("  not stored, to be asked for again (download failed): ", paste(cs$failed, collapse = ", "))
-  for (s in todo) for (i in seq_len(nrow(st))) {
-    id <- st$id[i]
-    if (id %in% cs$failed) next                             # a failed download is not "no data"
-    end <- if (s$family == "chill") chill_season_end(s$label) else heat_season_end(s$label)
-    x <- station_season(st[i, ], cs$res[[id]], s$family, s$label, end)
-    if (is.null(x)) { store <- store_absent(store, id, s$family, s$label); next }
-    if (isTRUE(x$pct_filled > TOO_INCOMPLETE)) {            # mostly estimates: not worth showing
-      store <- store_absent(store, id, s$family, s$label, sprintf("too incomplete (%.0f%% filled in)", x$pct_filled)); next
-    }
-    store <- store_season(store, id, s$family, s$label, x$totals, x$pct_filled, x$note)
-  }
+  for (s in todo) store <- file_season(store, st, cs, s$family, s$label, as_of, redo)
   store
+}
+
+# The season before the ones on show should be on file by now. It is not when no
+# update ran for weeks around a season's end. Then fetch that one block year,
+# which files what is missing. Given up five months after the season's end.
+overdue_block <- function(store, st, as_of) {
+  y <- as.integer(format(as.Date(as_of), "%Y"))
+  for (year in c(y, y - 1)) for (s in finished_seasons_of_year(year, as_of)) {
+    shown <- if (s$family == "chill") chill_season_shown(as.Date(as_of) - 1) else heat_season_shown(as.Date(as_of) - 1)
+    end <- if (s$family == "chill") chill_season_end(s$label) else heat_season_end(s$label)
+    if (s$label != shown && as.integer(as.Date(as_of) - end) <= 150 && length(unfiled(store, st, s$family, s$label))) return(year)
+  }
+  NA_integer_
 }

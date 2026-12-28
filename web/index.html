@@ -152,6 +152,7 @@ select{padding:8px 10px}
 .cmp-keys b{display:inline-flex;align-items:center;gap:8px;font-weight:600}
 .cmp-keys span{color:var(--ink-2)}
 .small{margin:0;font-size:13px;line-height:1.5;color:var(--ink-2)}
+.old-note{margin:0 0 20px;padding:12px 16px;border:1px solid var(--warn);border-left-width:5px;border-radius:6px;background:var(--card);font-size:15px;line-height:1.5}
 .status{margin:0;display:flex;align-items:flex-start;gap:8px;font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--ink-2)}
 .status i{flex:none;display:inline-block;width:9px;height:9px;margin-top:4px;border-radius:50%;background:var(--ok)}
 .status.amber i{background:var(--warn)}.status.grey i{background:var(--idle)}
@@ -223,6 +224,7 @@ select{padding:8px 10px}
 </section>
 
 <main class="wrap main">
+<p class="old-note" id="old-note" role="status" hidden><b>These numbers are not current.</b> <span id="old-text"></span> If this notice stays for days, please <a href="https://villoutalab.com/#contact">tell the lab</a>.</p>
 <div class="gt-grid">
 
 <section class="card" aria-labelledby="pick-h">

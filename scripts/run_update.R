@@ -7,6 +7,9 @@
 #                 source cannot be reached today, its previous files are kept
 #                 and marked, instead of showing an empty station.
 # The exit status is 0 only if the checks pass; the workflow publishes only then.
+# A season that has just ended is shown from the live data and goes on file in
+# HISTORY_DIR by itself two weeks later (see file_season). The history is
+# written only when everything passed; the workflow commits it.
 # CHILL_TODAY=YYYY-MM-DD makes the run behave as if it were that day (for tests).
 # CHILL_MOCK_FAIL=id,id (with CHILL_MOCK) pretends those stations' downloads failed.
 
@@ -23,15 +26,20 @@ today <- if (nzchar(Sys.getenv("CHILL_TODAY"))) as.Date(Sys.getenv("CHILL_TODAY"
 last_day <- today - 1
 st <- load_stations()
 store <- load_store(history_dir, st)
+stored <- store                                          # what is on file, to see later what was added
 log_msg("update for data through ", format(last_day), " (code ", CODE_VERSION(), "); history holds ",
         sum(store$seasons$days > 0), " station-seasons")
 
 chill_label <- chill_season_shown(last_day); heat_label <- heat_season_shown(last_day)
 chill_live <- !is.na(chill_season_of(last_day)); heat_live <- !is.na(heat_season_of(last_day))
-starts <- c(if (chill_live) chill_season_start(chill_label), if (heat_live) heat_season_start(heat_label))
+# a season that is over and not on file yet is still computed from the downloads, like one in progress
+new_chill <- if (chill_live) st$id else unfiled(store, st, "chill", chill_label)
+new_heat <- if (heat_live) st$id else unfiled(store, st, "heat", heat_label)
+starts <- c(if (length(new_chill)) chill_season_start(chill_label), if (length(new_heat)) heat_season_start(heat_label))
 first_day <- min(starts) - 4
-log_msg("chill season ", chill_label, if (chill_live) " (in progress)" else " (finished)",
-        "; heat season ", heat_label, if (heat_live) " (in progress)" else " (finished)", "; downloading from ", format(first_day))
+said <- function(live, new) if (live) " (in progress)" else if (length(new)) paste0(" (finished, not on file yet at ", length(new), " stations)") else " (finished)"
+log_msg("chill season ", chill_label, said(chill_live, new_chill), "; heat season ", heat_label, said(heat_live, new_heat),
+        "; downloading from ", format(first_day))
 
 cs <- if (nzchar(Sys.getenv("CHILL_MOCK"))) {
   fail <- strsplit(Sys.getenv("CHILL_MOCK_FAIL"), ",")[[1]]
@@ -39,6 +47,15 @@ cs <- if (nzchar(Sys.getenv("CHILL_MOCK"))) {
                    function(...) { x <- mock_collect(...); for (id in intersect(fail, names(x$raw))) x$raw[[id]][] <- NA; x$failed <- intersect(fail, names(x$raw)); x },
                    function(sid, ...) if (sid %in% st$source_id[st$id %in% fail]) stop("pretended failure") else mock_daily(sid, ...))
 } else compute_stations(st, first_day, last_day)
+
+# Put on file what is due. The season before the ones on show is fetched only if it was missed (see overdue_block).
+missed <- overdue_block(store, st, today)
+if (!is.na(missed)) store <- tryCatch(
+  if (nzchar(Sys.getenv("CHILL_MOCK"))) build_history_year(store, st, missed, today, mock_collect, mock_daily) else build_history_year(store, st, missed, today),
+  error = function(e) { log_msg("  the missed season of block year ", missed, " could not be fetched: ", conditionMessage(e)); store })
+due <- store
+if (!chill_live) due <- file_season(due, st, cs, "chill", chill_label, today)
+if (!heat_live) due <- file_season(due, st, cs, "heat", heat_label, today)
 
 # A station whose download failed today keeps the files of the last good run.
 # Returns the entry for the map's index, or NULL when there is nothing to keep.
@@ -51,7 +68,7 @@ keep_previous <- function(id) {
   same_season <- function(b, label) is.null(b) || identical(b$season, label)
   if (!same_season(doc$chill, chill_label) || !same_season(doc$heat, heat_label)) return(NULL)   # not across a season change
   lag <- as.integer(last_day - as.Date(doc$data_through))
-  doc$status <- list(level = if (lag > 2) "grey" else "amber",
+  doc$status <- list(level = if (lag > silent_after(doc$kind)) "grey" else "amber",
                      text = paste0("Source not reachable today. Showing data through ", format(as.Date(doc$data_through), "%b %d")))
   write_json(doc, file.path(out_dir, "data", "station", paste0(id, ".json")))
   csvs <- list.files(file.path(prev_dir, "data", "csv"), pattern = paste0("^", id, "_"), full.names = TRUE)
@@ -79,8 +96,8 @@ for (i in seq_len(nrow(st))) {
       next
     }
   }
-  cur_chill <- if (chill_live) station_season(st[i, ], r, "chill", chill_label, last_day) else NULL
-  cur_heat <- if (heat_live) station_season(st[i, ], r, "heat", heat_label, last_day) else NULL
+  cur_chill <- if (id %in% new_chill) station_season(st[i, ], r, "chill", chill_label, last_day) else NULL
+  cur_heat <- if (id %in% new_heat) station_season(st[i, ], r, "heat", heat_label, last_day) else NULL
   b_chill <- season_block(id, "chill", chill_label, chill_live, cur_chill, store)
   b_heat <- season_block(id, "heat", heat_label, heat_live, cur_heat, store)
   status <- station_status(st[i, ], r$data_through, last_day, list(b_chill, b_heat))
@@ -164,5 +181,15 @@ write_json(list(updated = format(run_time, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"), da
 if (length(problems)) {
   log_msg("NOT PUBLISHING: ", paste(problems, collapse = "; "))
   quit(status = 1)
+}
+
+# everything passed: write the seasons that went on file today
+filed <- due$seasons[!(paste(due$seasons$id, due$seasons$family, due$seasons$season) %in% paste(stored$seasons$id, stored$seasons$family, stored$seasons$season)), ]
+if (nrow(filed)) {
+  save_store(history_dir, due, only = intersect(unique(paste0(filed$id, "_", filed$family)), names(due$tables)))
+  for (k in unique(paste(filed$family, filed$season))) {
+    f <- filed[paste(filed$family, filed$season) == k, ]
+    log_msg("on file now: ", k, " at ", sum(f$days > 0), " stations", if (any(f$days == 0)) paste0("; nothing to file at ", paste(f$id[f$days == 0], collapse = ", ")))
+  }
 }
 log_msg("all checks passed")
