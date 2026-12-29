@@ -1,0 +1,65 @@
+2026-12-29 18:20:52Z  update for data through 2026-12-28 (code a781cac); history holds 576 station-seasons
+2026-12-29 18:20:52Z  chill season 2026-27 (in progress); heat season 2026 (finished); downloading from 2026-08-28
+2026-12-29 18:20:59Z    kingston: 8678 hours from NCEI (RI_Kingston_1_W)
+2026-12-29 18:20:59Z    kingston: 8680 hours from the backup (RI_Kingston_1_NW)
+2026-12-29 18:20:59Z    providence: 3503 reports from the Iowa Environmental Mesonet
+2026-12-29 18:20:59Z    westerly: 3741 reports from the Iowa Environmental Mesonet
+2026-12-29 18:21:00Z    narragansett: 2953 hours from NRCS
+2026-12-29 18:21:00Z    blockisland: 3717 reports from the Iowa Environmental Mesonet
+2026-12-29 18:21:00Z    smithfield: 2964 reports from the Iowa Environmental Mesonet
+2026-12-29 18:21:00Z    newport: 0 reports from the Iowa Environmental Mesonet
+2026-12-29 18:21:00Z    quonset: 5453 reports from the Iowa Environmental Mesonet
+2026-12-29 18:21:00Z    windham: 3887 reports from the Iowa Environmental Mesonet
+2026-12-29 18:21:00Z    groton: 3681 reports from the Iowa Environmental Mesonet
+2026-12-29 18:21:00Z    taunton: 4072 reports from the Iowa Environmental Mesonet
+2026-12-29 18:21:00Z    newbedford: 3984 reports from the Iowa Environmental Mesonet
+2026-12-29 18:21:00Z    worcester: 3567 reports from the Iowa Environmental Mesonet
+2026-12-29 18:21:01Z    nfoster: 107 days from RCC-ACIS; highs taken a day late on 100% of days (compared with neighbouring stations, month by month; hour of reading on file: 7); months a day late 4, same day 0, undecided 1
+2026-12-29 18:21:02Z    wthompson: 117 days from RCC-ACIS; highs taken a day late on 100% of days (compared with neighbouring stations, month by month; hour of reading on file: 7); months a day late 4, same day 0, undecided 1
+2026-12-29 18:21:03Z    kingston      through 2026-12-28  ok     cp 45.84  ch 645  gdd50 2693.6  filled 0%
+2026-12-29 18:21:05Z    providence    through 2026-12-28  ok     cp 46.14  ch 718  gdd50 3316.6  filled 1.33%
+2026-12-29 18:21:06Z    westerly      through 2026-12-28  ok     cp 44.32  ch 698  gdd50 2829.4  filled 2.24%
+2026-12-29 18:21:06Z    narragansett  through 2026-12-28  ok     cp 44.57  ch 634  gdd50 2834.5  filled 0%
+2026-12-29 18:21:07Z    blockisland   through 2026-12-28  ok     cp 44.56  ch 572  gdd50 2700.4  filled 0.49%
+2026-12-29 18:21:08Z    smithfield    through 2026-12-24  grey   cp 48.99  ch 684  gdd50 2943  filled 22.03%
+2026-12-29 18:21:09Z    newport       through NA  grey   cp NULL  ch NULL  gdd50 1442.1  filled NA%
+2026-12-29 18:21:09Z    quonset       through 2026-12-28  amber  cp 45.78  ch 646  gdd50 3325.5  filled 20.45%
+2026-12-29 18:21:11Z    nfoster       through 2026-12-28  amber  cp 56.32  ch 848  gdd50 310.1  filled 6.54%
+2026-12-29 18:21:12Z    windham       through 2026-12-28  ok     cp 49.19  ch 760  gdd50 3005.3  filled 0.28%
+2026-12-29 18:21:13Z    groton        through 2026-12-28  ok     cp 43.75  ch 694  gdd50 2808.9  filled 0.14%
+2026-12-29 18:21:15Z    wthompson     through 2026-12-22  amber  cp 49.01  ch 721  gdd50 2720.3  filled 0%
+2026-12-29 18:21:16Z    taunton       through 2026-12-28  ok     cp 47.51  ch 654  gdd50 2881.5  filled 0.6%
+2026-12-29 18:21:17Z    newbedford    through 2026-12-28  ok     cp 46.88  ch 717  gdd50 2846.5  filled 0.25%
+2026-12-29 18:21:18Z    worcester     through 2026-12-28  ok     cp 58.17  ch 894  gdd50 2738.7  filled 0.21%
+2026-12-29 18:21:18Z  checks
+2026-12-29 18:21:21Z    reference engine chillR 0.77: largest differences
+           id hours cp ch utah nc gdh
+     kingston  2856  0  0    0  0   0
+   providence  2856  0  0    0  0   0
+     westerly  2856  0  0    0  0   0
+ narragansett  2856  0  0    0  0   0
+  blockisland  2856  0  0    0  0   0
+   smithfield  2760  0  0    0  0   0
+      quonset  2856  0  0    0  0   0
+      windham  2856  0  0    0  0   0
+       groton  2856  0  0    0  0   0
+      taunton  2856  0  0    0  0   0
+   newbedford  2856  0  0    0  0   0
+    worcester  2856  0  0    0  0   0
+2026-12-29 18:21:33Z    our daily highs and lows minus the official ones (F), last 30 days
+           id  n morning_rows tmax_bias tmax_mad tmin_bias tmin_mad worst
+     kingston 30            2     -0.04     0.26     -0.15     0.28   0.5
+   providence 30            0     -0.36     0.08      0.91     0.97   2.9
+     westerly 27            0     -0.58     0.92      0.53     0.08   2.1
+ narragansett 30            0     -0.88     0.81      0.40     0.43   2.9
+  blockisland 26            0     -0.34     0.08      0.34     0.06   1.9
+   smithfield 25            0     -0.58     0.96      0.53     0.20   2.0
+      newport  0            0        NA       NA        NA       NA    NA
+      quonset  0            0        NA       NA        NA       NA    NA
+      windham 29            0     -0.52     0.94      0.83     0.94   7.0
+       groton 29            0     -0.49     0.94      0.78     0.92   5.0
+      taunton 29            0     -0.38     0.06      0.59     0.06   6.0
+   newbedford 29            0     -0.76     0.08      0.90     0.92   9.1
+    worcester 30            0     -0.73     0.50      0.78     0.95   5.0
+2026-12-29 18:21:33Z    hourly stations with data through 2026-12-27 or later: 11 of 13
+2026-12-29 18:21:33Z  all checks passed

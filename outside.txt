@@ -1,0 +1,17 @@
+2026-12-29 18:21:38Z  the public page shows the update that was published last (2026-12-29T18:01:42Z)
+2026-12-29 18:22:08Z    download failed (Timeout was reached [mesonet.agron.iastate.edu]: Failed to connect to mesonet.agron.iastate.edu port 443 after 30002 ms: Timeout was reached), try 1 of 2; waiting 5 s
+2026-12-29 18:22:38Z    providence    tracker through 2026-12-28, newest at the source 2026-12-29T18:17:00Z: the source has nothing newer either
+2026-12-29 18:22:38Z    westerly      tracker through 2026-12-28, newest at the source 2026-12-29T17:53:00Z: the source has nothing newer either
+2026-12-29 18:22:38Z    blockisland   tracker through 2026-12-28, newest at the source 2026-12-29T17:56:00Z: the source has nothing newer either
+2026-12-29 18:22:38Z    smithfield    tracker through 2026-12-24, newest at the source 2026-12-29T17:56:00Z: the station is sending again and the tracker is reading it; it returns to the map after its first whole day
+2026-12-29 18:22:38Z    newport       tracker through none, newest at the source none: the source has no temperature in the last 10 days either
+2026-12-29 18:22:38Z    quonset       tracker through 2026-12-28, newest at the source 2026-12-29T16:50:00Z: the source has nothing newer either
+2026-12-29 18:22:38Z    windham       tracker through 2026-12-28, newest at the source 2026-12-29T17:52:00Z: the source has nothing newer either
+2026-12-29 18:22:38Z    groton        tracker through 2026-12-28, newest at the source 2026-12-29T17:56:00Z: the source has nothing newer either
+2026-12-29 18:22:38Z    taunton       tracker through 2026-12-28, newest at the source 2026-12-29T17:52:00Z: the source has nothing newer either
+2026-12-29 18:22:38Z    newbedford    tracker through 2026-12-28, newest at the source 2026-12-29T17:53:00Z: the source has nothing newer either
+2026-12-29 18:22:38Z    worcester     tracker through 2026-12-28, newest at the source 2026-12-29T17:54:00Z: the source has nothing newer either
+2026-12-29 18:22:38Z    nfoster       tracker through 2026-12-28, newest at the source 2026-12-29: the source has nothing newer either
+2026-12-29 18:22:38Z    wthompson     tracker through 2026-12-22, newest at the source 2026-12-23: the source has nothing newer either
+2026-12-29 18:22:39Z    kingston      tracker through 2026-12-28, newest at the source 2026-12-29T18:00:00Z: the source has nothing newer either
+2026-12-29 18:22:39Z    narragansett  tracker through 2026-12-28, newest at the source 2026-12-29T18:00:00Z: the source has nothing newer either
