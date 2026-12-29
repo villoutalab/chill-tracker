@@ -26,6 +26,7 @@ on:
     paths:
       - '.github/workflows/update.yml'
       - 'scripts/run_update.R'
+      - 'scripts/look_outside.R'
       - 'R/**'
       - 'stations.csv'
       - 'web/**'
@@ -99,6 +100,20 @@ jobs:
           through="$(Rscript -e 'cat(jsonlite::fromJSON("site/data/status.json")$data_through)')"
           target="site"; if [ "${GITHUB_REF_NAME}" != "main" ]; then target="site-preview"; fi
           bash scripts/publish_branch.sh site "${target}" "data through ${through} (code ${GITHUB_SHA::7})"
+      # Notes for whoever looks after the tracker, published with the log: is the
+      # public page showing the last update, and is a silent station silent at its
+      # source too? Changes nothing and stops nothing. A working branch asks the
+      # source of every station, as a test of the addresses.
+      - name: Look from outside
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: bash
+        env:
+          LOOK_AT: ${{ github.ref_name == 'main' && 'silent' || 'all' }}
+        run: |
+          mkdir -p log
+          Rscript scripts/look_outside.R site previous log/outside.json 2>&1 | tee log/outside.txt
       - name: Record the run
         if: always()
         shell: bash

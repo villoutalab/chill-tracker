@@ -15,6 +15,7 @@ Run by the Villouta Lab, Controlled Environment Agriculture, University of Rhode
 - `web/`: the page growers see (`index.html` and `app.js`), the methods page (`methods.html`, built from `METHODS.md`) and their images and town list. Every run publishes it next to the data it reads.
 - `tools/`: scripts that build the methods page and the town and ZIP code list, and that click through the page to check it.
 - `METHODS.md`: the conventions and references.
+- The branch `site` holds what the page shows now. The branch `log-update` holds the log of the newest run, with notes on what the public page was showing and what the sources of silent stations have (`outside.json`).
 
 ## Data sources
 
