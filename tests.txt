@@ -1,0 +1,28 @@
+Reference implementations:
+  chillR: not available
+  degday: not available
+end_to_end: ................................................................................................................................................................................
+models: ......SSS............SS................
+outside: .................................
+pipeline: ......................................................................................................................2026-12-29 18:27:41Z  history: block 2025 (2024-08-28 to 2025-11-01), seasons: chill 2024-25, heat 2025
+2026-12-29 18:27:41Z    nfoster: 310 days from RCC-ACIS; highs taken a day late on 100% of days (compared with neighbouring stations, month by month; hour of reading on file: 7); months a day late 10, same day 0, undecided 6
+2026-12-29 18:27:41Z    not stored, to be asked for again (download failed): providence
+..2026-12-29 18:27:41Z  history: block 2025 (2024-08-28 to 2025-11-01), seasons: chill 2024-25, heat 2025
+2026-12-29 18:27:41Z    nfoster: 310 days from RCC-ACIS; highs taken a day late on 100% of days (compared with neighbouring stations, month by month; hour of reading on file: 7); months a day late 10, same day 0, undecided 6
+...............2026-12-29 18:27:41Z    no USCRN file yet for X 2027
+............
+
+══ Skipped ═════════════════════════════════════════════════════════════════════
+1. step models equal chillR on every tenth of a degree ('test_models.R:34:3') - Reason: chillR is not available
+
+2. Dynamic model equals chillR hour by hour ('test_models.R:45:3') - Reason: chillR is not available
+
+3. growing degree hours equal chillR ('test_models.R:60:3') - Reason: chillR is not available
+
+4. growing degree days equal the degday package ('test_models.R:97:3') - Reason: degday is not available
+
+5. hourly curve from daily highs and lows equals chillR ('test_models.R:119:3') - Reason: chillR is not available
+
+══ DONE ════════════════════════════════════════════════════════════════════════
+
+Tests run: 395  failed: 0  errors: 0  skipped: 5
