@@ -34,7 +34,12 @@ var EXTRA = {
   taunton: { label: 'Taunton', side: 'right', net: 'Airport station, Taunton Municipal (ASOS)' },
   newbedford: { label: 'New Bedford', side: 'right', phone: 'up', net: 'Airport station, New Bedford Regional (ASOS)' }
 };
-var SIDE = { left: 'translate(calc(-100% - 14px), -50%)', right: 'translate(14px, -50%)', below: 'translate(-50%, 12px)', up: 'translate(-50%, calc(-100% - 11px))' };
+// Where a name can stand beside its dot: the share of its own width and height that it is moved by, then
+// pixels. The first four are the usual sides, then the corners, then in-between places for a crowded map.
+var SIDE = { right: [0, -0.5, 14, 0], left: [-1, -0.5, -14, 0], below: [-0.5, 0, 0, 12], up: [-0.5, -1, 0, -11],
+  ne: [0, -1, 9, -4], se: [0, 0, 9, 4], nw: [-1, -1, -9, -4], sw: [-1, 0, -9, 4],
+  e1: [0, -0.8, 12, 0], e2: [0, -0.2, 12, 0], w1: [-1, -0.8, -12, 0], w2: [-1, -0.2, -12, 0],
+  s1: [-0.25, 0, 0, 12], s2: [-0.75, 0, 0, 12], n1: [-0.25, -1, 0, -11], n2: [-0.75, -1, 0, -11] };
 var SMALL = window.matchMedia ? window.matchMedia('(max-width:600px)') : { matches: false };   // a phone-width map has less room for labels
 var STATES = { RI: 'Rhode Island', CT: 'Connecticut', MA: 'Massachusetts' };
 
@@ -692,11 +697,48 @@ function renderMap() {
   LIST.forEach(function (s) {
     var xy = mapXY(s.lat, s.lon), ex = EXTRA[s.id] || { label: s.map_name, side: 'right' }, on = s.id === state.sel, isB = s.id === b;
     var pos = 'left:' + r1(xy[0]) + '%;top:' + r1(xy[1]) + '%';
-    html += '<span class="lab' + (on ? ' on' : (isB ? ' b' : '')) + '" aria-hidden="true" style="' + pos + ';transform:' + SIDE[(SMALL.matches && ex.phone) || ex.side] + '">' + esc(ex.label) + '</span>';
+    html += '<span class="lab' + (on ? ' on' : (isB ? ' b' : '')) + '" aria-hidden="true" style="' + pos + '">' + esc(ex.label) + '</span>';
     html += '<button type="button" class="dot' + (s.kind === 'daily' ? ' daily' : '') + (on ? ' on' : (isB ? ' b' : '')) + '" data-id="' + esc(s.id) + '" aria-label="' + esc(s.map_name) + '" aria-pressed="' + on + '" style="' + pos + '"><i></i></button>';
   });
   if (renderMap.you) { var p = mapXY(renderMap.you[0], renderMap.you[1]); html += '<span class="you" aria-hidden="true" style="left:' + r1(p[0]) + '%;top:' + r1(p[1]) + '%"></span>'; }
   $('map-dots').innerHTML = html;
+  placeNames();
+}
+// Stations come and go on the map by themselves, so every name looks for its own place: its usual side
+// if that is free, or else the first side where it touches no dot, no other name and no edge. The words
+// printed on the map (states, sea) are avoided too, but touching one of those is the lesser evil.
+function placeNames() {
+  var map = $('map').getBoundingClientRect();
+  if (!map.width) return;
+  function list(sel) { return [].slice.call($('map').querySelectorAll(sel)); }
+  function box(el, trim) { var r = el.getBoundingClientRect(); return [r.left - map.left, r.top - map.top + trim, r.right - map.left, r.bottom - map.top - trim]; }
+  function shared(a, b) { return Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1])); }
+  var dots = list('#map-dots .dot i').map(function (d) { var r = box(d, 0); return [r[0] - 1, r[1] - 1, r[2] + 1, r[3] + 1]; });
+  var words = list('.geo, .sea').map(function (w) { return box(w, 2); });
+  var names = list('#map-dots .lab').map(function (lab, i) {
+    var ex = EXTRA[LIST[i].id] || { side: 'right' }, usual = (SMALL.matches && ex.phone) || ex.side;
+    return { lab: lab, dot: dots[i], picked: /\b(on|b)\b/.test(lab.className), w: lab.offsetWidth, h: lab.offsetHeight, r: null, side: '',
+      sides: [usual].concat(Object.keys(SIDE).filter(function (k) { return k !== usual; })) };
+  }).sort(function (a, b) { return b.picked - a.picked; });               // the picked stations choose first
+  function push(n, k) { var s = SIDE[k], more = Math.max(0, (n.dot[2] - n.dot[0]) / 2 - 7 - (n.sides[0] === k ? 3 : 0)); return [s[2] + more * Math.sign(s[2]), s[3] + (s[2] ? 0 : more * Math.sign(s[3]))]; }
+  function where(n, k) { var s = SIDE[k], q = push(n, k), l = (n.dot[0] + n.dot[2]) / 2 + s[0] * n.w + q[0], t = (n.dot[1] + n.dot[3]) / 2 + s[1] * n.h + q[1]; return [l, t + 3, l + n.w, t + n.h - 3]; }
+  function clash(n, r) {
+    var c = 0;
+    dots.forEach(function (d) { c += 4 * shared(r, d); });
+    names.forEach(function (o) { if (o !== n && o.r) c += 4 * shared(r, o.r); });
+    words.forEach(function (w) { c += shared(r, w); });
+    return c + 4 * n.h * (Math.max(0, 2 - r[0]) + Math.max(0, r[2] - map.width + 2)) + 4 * n.w * (Math.max(0, -r[1]) + Math.max(0, r[3] - map.height));
+  }
+  // a second and third look lets an early name step aside for a later one that found no room
+  for (var look = 0, left = 1; look < 4 && left > 0; look++) {
+    left = 0;
+    names.forEach(function (n) {
+      var least = Infinity;
+      n.sides.forEach(function (k) { if (least === 0) return; var r = where(n, k), c = clash(n, r); if (c < least) { least = c; n.side = k; n.r = r; } });
+      left += least;
+    });
+  }
+  names.forEach(function (n) { var s = SIDE[n.side], q = push(n, n.side); n.lab.style.transform = 'translate(calc(' + s[0] * 100 + '% + ' + r1(q[0]) + 'px), calc(' + s[1] * 100 + '% + ' + r1(q[1]) + 'px))'; });
 }
 function stationOptions() {
   var html = '';
@@ -979,7 +1021,11 @@ $('find-form').addEventListener('submit', function (ev) { ev.preventDefault(); v
 $('place').addEventListener('focus', function () { loadPlaces().catch(function () {}); }, { once: true });
 $('found').addEventListener('click', function (ev) { var b = ev.target.closest('button[data-place]'); if (b) { $('place').value = b.getAttribute('data-place'); runFind(b.getAttribute('data-place')); } });
 
-if (SMALL.addEventListener) SMALL.addEventListener('change', function () { if (LIST.length) renderMap(); });
+// the map changes its size while the page fills up and with the window, and the names change width when the web fonts arrive
+var mapWait = 0;
+function mapAgain() { if (LIST.length && !mapWait) mapWait = window.requestAnimationFrame(function () { mapWait = 0; placeNames(); }); }
+if (window.ResizeObserver) new ResizeObserver(mapAgain).observe($('map')); else window.addEventListener('resize', mapAgain);
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', mapAgain);
 
 var hot = window.claude && window.claude.hot;
 if (hot && typeof hot.snapshot === 'function') { try { hot.snapshot(function () { return state; }); } catch (e) { /* preview only */ } }

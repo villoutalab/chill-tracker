@@ -353,6 +353,38 @@ def downloads(page, tag, full):
         problems.append(f"[{tag}] the line about the saved file stays after the chart changed")
 
 
+NAMES = """() => {
+  const R = (e, trim) => { const q = e.getBoundingClientRect(); return {l: q.left, r: q.right, t: q.top + trim, b: q.bottom - trim}; };
+  const hit = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 0.5 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 0.5;
+  const names = [...document.querySelectorAll('#map-dots .lab')].map(e => ({name: e.textContent, ...R(e, 3)}));
+  const dots = [...document.querySelectorAll('#map-dots .dot')].map(e => ({name: e.getAttribute('aria-label'), ...R(e.querySelector('i'), 0)}));
+  const m = R(document.querySelector('#map'), 0), out = [];
+  names.forEach((a, i) => {
+    names.slice(i + 1).forEach(b => { if (hit(a, b)) out.push(a.name + ' runs into ' + b.name); });
+    dots.forEach(d => { if (hit(a, d)) out.push(a.name + ' runs into the dot of ' + d.name); });
+    if (a.l < m.l || a.r > m.r || a.t < m.t - 3 || a.b > m.b + 3) out.push(a.name + ' runs off the map');
+  });
+  return out;
+}"""
+
+
+def names_clear(browser, widths=(360, 390, 768, 1280)):
+    """No station name on the map may touch a dot, another name or the edge: as the page opens, and with every station picked."""
+    looked = 0
+    for w in widths:
+        ctx = browser.new_context(viewport={"width": w, "height": 844}, device_scale_factor=2)
+        page = ctx.new_page(); watch(page, f"map names, {w} px")
+        page.goto(base + "index.html"); page.wait_for_selector("#map-dots .dot"); page.wait_for_timeout(700)
+        for x in page.evaluate(NAMES): problems.append(f"[map names, {w} px, as it opens] {x}")
+        looked += 1
+        for v in page.eval_on_selector_all("#station option", "els => els.map(e => e.value)"):
+            page.select_option("#station", v); page.wait_for_timeout(40)
+            for x in page.evaluate(NAMES): problems.append(f"[map names, {w} px, {v} picked] {x}")
+            looked += 1
+        ctx.close()
+    print("   names on the map: looked at", looked, "maps, at widths", ", ".join(map(str, widths)))
+
+
 def season_of(station, fam):
     b = json.load(open(os.path.join(site, "data", "station", station + ".json")))[fam]
     return bool(b["in_progress"]), b["season"]
@@ -470,6 +502,9 @@ with sync_playwright() as pw:
             page.evaluate("document.getElementById('old-note').scrollIntoView({block: 'center'})"); page.wait_for_timeout(200)
             page.screenshot(path=f"{shots}/14-phone-old-numbers.png")
         ctx.close()
+
+    # ---- the names on the map
+    names_clear(browser)
 
     # ---- the download buttons, in every view
     if os.path.isdir(os.path.join(site, "data", "seasons")):
