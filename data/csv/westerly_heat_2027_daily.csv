@@ -1,0 +1,7 @@
+# Heat, running totals by day, season 2027: Westerly (Westerly State Airport)
+# Source of the temperatures: NWS/FAA airport station, from the Iowa Environmental Mesonet archive, station WST. https://mesonet.agron.iastate.edu/request/download.phtml
+# Computed by the Villouta Lab chill and growing degree day tracker, University of Rhode Island. https://github.com/villoutalab/chill-tracker
+# How to cite: Villouta Lab chill and growing degree day tracker (2027), Westerly. Temperatures from NWS/FAA airport station, from the Iowa Environmental Mesonet archive. Retrieved 2027-01-02.
+# Retrieved 2027-01-02 10:56 UTC with code version c895f67. Days run midnight to midnight Eastern Standard Time.
+date,gdd32,gdd40,gdd43,gdd45,gdd50,gdd32avg,gdd40avg,gdd43avg,gdd45avg,gdd50avg,corn,gdh,tmax_f,tmin_f,day_complete
+2027-01-01,3.2,0.3,0,0,0,0,0,0,0,0,0,1,42.1,21.9,TRUE

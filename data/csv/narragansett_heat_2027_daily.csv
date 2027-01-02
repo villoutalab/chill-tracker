@@ -1,0 +1,7 @@
+# Heat, running totals by day, season 2027: Westerly (USDA site) (Narragansett Tribal SCAN site, USDA NRCS)
+# Source of the temperatures: USDA NRCS Soil Climate Analysis Network, station 3053:RI:CSCAN. https://wcc.sc.egov.usda.gov/nwcc/site?sitenum=3053
+# Computed by the Villouta Lab chill and growing degree day tracker, University of Rhode Island. https://github.com/villoutalab/chill-tracker
+# How to cite: Villouta Lab chill and growing degree day tracker (2027), Westerly (USDA site). Temperatures from USDA NRCS Soil Climate Analysis Network. Retrieved 2027-01-02.
+# Retrieved 2027-01-02 10:56 UTC with code version c895f67. Days run midnight to midnight Eastern Standard Time.
+date,gdd32,gdd40,gdd43,gdd45,gdd50,gdd32avg,gdd40avg,gdd43avg,gdd45avg,gdd50avg,corn,gdh,tmax_f,tmin_f,day_complete
+2027-01-01,3.7,0.6,0,0,0,0,0,0,0,0,0,2,43.5,20.5,TRUE

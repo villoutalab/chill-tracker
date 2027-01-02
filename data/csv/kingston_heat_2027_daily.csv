@@ -1,0 +1,7 @@
+# Heat, running totals by day, season 2027: Kingston (URI) (Kingston 1 W, with Kingston 1 NW as backup)
+# Source of the temperatures: NOAA NCEI, U.S. Climate Reference Network, station RI_Kingston_1_W. https://www.ncei.noaa.gov/access/crn/
+# Computed by the Villouta Lab chill and growing degree day tracker, University of Rhode Island. https://github.com/villoutalab/chill-tracker
+# How to cite: Villouta Lab chill and growing degree day tracker (2027), Kingston (URI). Temperatures from NOAA NCEI, U.S. Climate Reference Network. Retrieved 2027-01-02.
+# Retrieved 2027-01-02 10:56 UTC with code version c895f67. Days run midnight to midnight Eastern Standard Time.
+date,gdd32,gdd40,gdd43,gdd45,gdd50,gdd32avg,gdd40avg,gdd43avg,gdd45avg,gdd50avg,corn,gdh,tmax_f,tmin_f,day_complete
+2027-01-01,3.3,0.5,0,0,0,0,0,0,0,0,0,1,43.2,18,TRUE
